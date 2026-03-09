@@ -1,0 +1,138 @@
+@using AITutor.Shared.Services
+@inject AppState State
+@inject NavigationManager Nav
+
+<div class="fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h4 fw-bold mb-0">Settings</h1>
+        <div class="logo-container">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </div>
+    </div>
+
+    <div class="glass-panel p-4 mb-4">
+        <h6 class="fw-bold mb-4">Student Profile</h6>
+        <div class="profile-card-inner d-flex align-items-center gap-4">
+            <div class="avatar-container position-relative">
+                <div class="avatar bg-primary text-white rounded-circle shadow-sm d-flex align-items-center justify-content-center" style="width: 64px; height: 64px; font-size: 1.5rem;">
+                    @(State.Email?.ToUpper().FirstOrDefault() ?? 'S')
+                </div>
+                <div class="online-indicator"></div>
+            </div>
+            <div class="flex-grow-1">
+                <div class="fw-bold mb-1 text-primary">@State.Email</div>
+                <div class="row g-2 mt-2">
+                    <div class="col-6">
+                        <div class="profile-stat-box p-2 rounded bg-light">
+                            <div class="x-small text-muted text-uppercase fw-bold">Board</div>
+                            <div class="small fw-bold">@State.Board</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="profile-stat-box p-2 rounded bg-light">
+                            <div class="x-small text-muted text-uppercase fw-bold">Grade</div>
+                            <div class="small fw-bold">Class @State.ClassLevel</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="glass-panel p-4 mb-4">
+        <h6 class="fw-bold mb-3">App Settings</h6>
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <div class="fw-bold mb-0">Study Reminders</div>
+                <div class="x-small text-muted">Get daily notifications to study</div>
+            </div>
+            <div class="form-check form-switch m-0">
+                <input class="form-check-input h4 m-0" type="checkbox" checked>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label fw-bold x-small text-uppercase text-muted">Preferred Language</label>
+            <select class="form-select glass-input" @bind="State.PreferredLanguage">
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिंदी)</option>
+                <option value="mr">Marathi (मराठी)</option>
+            </select>
+        </div>
+
+        <div class="mb-0">
+            <label class="form-label fw-bold x-small text-uppercase text-muted">Academic Stream</label>
+            <select class="form-select glass-input" value="@State.Stream" @onchange="OnStreamChanged">
+                <option value="">Standard</option>
+                <option value="Science">Science</option>
+                <option value="Commerce">Commerce</option>
+                <option value="Arts">Arts</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="glass-panel p-4 mb-5 border-danger border-opacity-25 bg-danger bg-opacity-10 cursor-pointer" @onclick="Logout">
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-3">
+                <div class="text-danger h3 mb-0">🚪</div>
+                <div>
+                    <div class="fw-bold text-danger">Logout</div>
+                    <div class="x-small text-danger opacity-75">Sign out of your account</div>
+                </div>
+            </div>
+            <div class="text-danger opacity-50">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center text-muted x-small py-4">
+        <div>AITutor v2.1.0</div>
+        <div>Made with ❤️ for students</div>
+    </div>
+</div>
+
+@code {
+    private async Task OnStreamChanged(ChangeEventArgs e)
+    {
+        var newStream = e.Value?.ToString() ?? "";
+        await State.UpdateStreamAsync(newStream);
+    }
+
+    private void Logout()
+    {
+        State.Logout();
+        Nav.NavigateTo("/login");
+    }
+}
+
+<style>
+    .glass-input:focus {
+        background: rgba(255,255,255,0.9);
+        border-color: var(--primary);
+    }
+    
+    .profile-stat-box {
+        transition: transform 0.2s;
+        border: 1px solid rgba(0,0,0,0.02);
+    }
+    
+    .profile-stat-box:hover {
+        transform: scale(1.02);
+        background: #f8f9fa !important;
+    }
+    
+    .online-indicator {
+        position: absolute;
+        bottom: 2px;
+        right: 2px;
+        width: 14px;
+        height: 14px;
+        background: #22c55e;
+        border: 2px solid white;
+        border-radius: 50%;
+    }
+
+    .cursor-pointer { cursor: pointer; }
+</style>

@@ -1,0 +1,432 @@
+@using AITutor.Shared.Models
+@inject AppState State
+@inject ApiService Api
+
+<div class="fade-in">
+    <!-- Breadcrumb / Back Navigation -->
+    <div class="d-flex align-items-center mb-4">
+        @if (_currentView != ExerciseView.SubjectSelection)
+        {
+            <button class="btn btn-link text-decoration-none p-0 me-3 text-dark" @onclick="GoBack">
+                <span class="h4 mb-0">←</span>
+            </button>
+        }
+        <h5 class="fw-bold mb-0">
+            @(_currentView switch {
+                ExerciseView.SubjectSelection => T("Select Subject"),
+                ExerciseView.ChapterSelection => _selectedSubject,
+                ExerciseView.ExerciseListing => _selectedChapter,
+                _ => T("Exercises")
+            })
+        </h5>
+    </div>
+
+    @if (_currentView == ExerciseView.SubjectSelection)
+    {
+        <div class="mb-4">
+            <p class="text-muted small">@T("Choose a subject to browse textbook exercises.")</p>
+            <div class="row g-3">
+                @foreach (var subject in State.SelectedSubjects)
+                {
+                    <div class="col-6">
+                        <div class="glass-panel p-3 text-center h-100 d-flex flex-column align-items-center justify-content-center" 
+                             @onclick="() => SelectSubject(subject)">
+                            <div class="h2 mb-2">@GetSubjectIcon(subject)</div>
+                            <div class="fw-bold small">@subject</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else if (_currentView == ExerciseView.ChapterSelection)
+    {
+        @if (_isLoadingSyllabus)
+        {
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary mb-3"></div>
+                <p class="text-muted small">@T("Loading") @(_selectedSubject) @T("Syllabus")...</p>
+            </div>
+        }
+        else if (State.Syllabus != null)
+        {
+            <div class="mb-4">
+                @foreach (var unit in State.Syllabus.Units)
+                {
+                    <div class="mb-4">
+                        <h6 class="fw-bold text-uppercase x-small text-muted mb-3 letter-spacing-1">@(IsHindi ? "यूनिट" : "Unit") @unit.Number: @unit.Name</h6>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var chapter in unit.Chapters)
+                            {
+                                <div class="panel border-0 shadow-sm bg-white p-3 d-flex justify-content-between align-items-center" 
+                                     @onclick="() => SelectChapter(chapter.Name)">
+                                    <span class="fw-bold">@chapter.Name</span>
+                                    <span class="text-muted">→</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+    else if (_currentView == ExerciseView.ExerciseListing)
+    {
+        <div class="mb-4">
+            <div class="glass-panel p-4 mb-4 bg-primary bg-opacity-10 border-0">
+                <h6 class="fw-bold mb-1">@T("Official Textbook Content")</h6>
+                <p class="small text-muted mb-0">@T("Select an exercise to see step-by-step explained answers optimized for exam scoring.")</p>
+            </div>
+
+            <h6 class="fw-bold text-uppercase x-small text-muted mb-3">@T("Available Exercises")</h6>
+            
+            @if (_isExercisesLoading)
+            {
+                <div class="text-center py-4">
+                    <div class="spinner-border spinner-border-sm text-primary mb-2"></div>
+                    <p class="text-muted small">@T("Fetching official exercise list...")</p>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var exercise in GetExercises())
+                    {
+                        <div class="panel border shadow-sm bg-white p-3" @onclick="() => LoadExerciseExplanation(exercise)">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="fw-bold">@exercise</div>
+                                <span class="text-primary small">@T("View Answer") →</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Explanation Modal -->
+    @if (_selectedExercise != null)
+    {
+        <div class="modal-backdrop fade show" @onclick="() => _selectedExercise = null"></div>
+        <div class="modal fade show d-block" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content glass-panel border-0 shadow-lg" style="max-height: 80vh; overflow-y: auto;">
+                    <div class="modal-header border-0 sticky-top bg-white bg-opacity-75 backdrop-blur d-flex justify-content-between align-items-center">
+                        <h5 class="modal-title fw-bold">@_selectedExercise</h5>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill" @onclick='() => RegenerateExerciseExplanation()' title="Regenerate Answer">
+                                🔄
+                            </button>
+                            <button type="button" class="btn-close" @onclick="() => _selectedExercise = null"></button>
+                        </div>
+                    </div>
+                    <div class="modal-body">
+                        @if (_isExplanationLoading)
+                        {
+                            <div class="text-center py-5">
+                                <div class="spinner-border text-primary mb-3"></div>
+                                <p class="text-muted small">@T("Consulting official curriculum for best exam answer...")</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="explanation-content">
+                                <div class="badge bg-success bg-opacity-10 text-success mb-3 p-2 border-success border">
+                                    ✍️ @T("Exam-Ready Format")
+                                </div>
+                                <div class="markdown-body">
+                                    @((MarkupString)_explanationHtml)
+                                </div>
+
+                                <div class="explanation-footer mt-4 pt-3 border-top d-flex justify-content-between align-items-center">
+                                    <span class="x-small text-muted fw-bold text-uppercase">Is this helpful?</span>
+                                    <div class="feedback-tools d-flex gap-2">
+                                        <button class="feedback-btn @(_currentFeedback == "very-good" ? "active" : "")" 
+                                                @onclick='() => SubmitExerciseFeedback("very-good")' title="Very Good">🤩</button>
+                                        <button class="feedback-btn @(_currentFeedback == "good" ? "active" : "")" 
+                                                @onclick='() => SubmitExerciseFeedback("good")' title="Good">😊</button>
+                                        <button class="feedback-btn @(_currentFeedback == "not-satisfied" ? "active" : "")" 
+                                                @onclick='() => SubmitExerciseFeedback("not-satisfied")' title="Not Satisfied">😕</button>
+                                    </div>
+                                </div>
+                                <div class="mt-4 p-3 bg-light rounded-3 small text-muted border">
+                                    <strong>💡 @T("Exam Tip:"):</strong> @T("Follow the step-by-step approach shown above to ensure you cover all points required by marking schemes.")
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private enum ExerciseView { SubjectSelection, ChapterSelection, ExerciseListing }
+    private ExerciseView _currentView = ExerciseView.SubjectSelection;
+    
+    private string? _selectedSubject;
+    private string? _selectedChapter;
+    private bool _isLoadingSyllabus;
+    private bool _isExercisesLoading;
+    private List<string> _dynamicExercises = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Sync with global state if we are already in a chapter/subject context
+        if (!string.IsNullOrEmpty(State.Subject))
+        {
+            _selectedSubject = State.Subject;
+            if (!string.IsNullOrEmpty(State.Chapter))
+            {
+                _selectedChapter = State.Chapter;
+                _currentView = ExerciseView.ExerciseListing;
+                await FetchExercisesAsync();
+            }
+            else
+            {
+                _currentView = ExerciseView.ChapterSelection;
+            }
+        }
+    }
+
+    private bool ContainsHindi(string? text) => text?.Any(c => c >= '\u0900' && c <= '\u097F') ?? false;
+
+    private bool IsHindi => 
+        (_selectedSubject?.Equals("Hindi", StringComparison.OrdinalIgnoreCase) ?? false) || 
+        (_selectedSubject?.Equals("हिंदी", StringComparison.OrdinalIgnoreCase) ?? false) || 
+        (State.Subject?.Equals("Hindi", StringComparison.OrdinalIgnoreCase) ?? false) || 
+        (State.Subject?.Equals("हिंदी", StringComparison.OrdinalIgnoreCase) ?? false) || 
+        State.PreferredLanguage == "hi" ||
+        ContainsHindi(_selectedChapter) ||
+        ContainsHindi(State.Chapter);
+
+    private string T(string key)
+    {
+        if (!IsHindi) return key;
+        return key switch {
+            "Select Subject" => "विषय चुनें",
+            "Exercises" => "अभ्यास",
+            "Choose a subject to browse textbook exercises." => "पाठ्यपुस्तक के अभ्यास देखने के लिए एक विषय चुनें।",
+            "Loading" => "लोड हो रहा है",
+            "Syllabus" => "पाठ्यक्रम",
+            "Official Textbook Content" => "आधिकारिक पाठ्यपुस्तक सामग्री",
+            "Select an exercise to see step-by-step explained answers optimized for exam scoring." => "परीक्षा में अच्छे अंक प्राप्त करने के लिए चरण-दर-चरण उत्तर देखने हेतु एक अभ्यास चुनें।",
+            "AVAILABLE EXERCISES" => "उपलब्ध अभ्यास",
+            "Available Exercises" => "उपलब्ध अभ्यास",
+            "View Answer" => "उत्तर देखें",
+            "Consulting official curriculum for best exam answer..." => "सर्वोत्तम परीक्षा उत्तर के लिए आधिकारिक पाठ्यक्रम का विश्लेषण किया जा रहा है...",
+            "Exam-Ready Format" => "परीक्षा के लिए तैयार प्रारूप",
+            "Exam Tip:" => "परीक्षा टिप:",
+            "Follow the step-by-step approach shown above to ensure you cover all points required by marking schemes." => "अंकन योजनाओं द्वारा आवश्यक सभी बिंदुओं को कवर करने के लिए ऊपर दिखाए गए चरण-दर-चरण दृष्टिकोण का पालन करें।",
+            "Fetching official exercise list..." => "आधिकारिक अभ्यास सूची प्राप्त की जा रही है...",
+            _ => key
+        };
+    }
+
+    private List<string> GetExercises()
+    {
+        if (_dynamicExercises.Any()) return _dynamicExercises;
+
+        if (IsHindi) return new List<string> { 
+            "अभ्यास 1.1 - प्रश्न और उत्तर", 
+            "अभ्यास 1.2 - विस्तृत चर्चा", 
+            "अध्याय परीक्षण - महत्वपूर्ण प्रश्न", 
+            "पुनरीक्षण अभ्यास - सारांश" 
+        };
+        
+        return new List<string> { 
+            "Exercise 1.1 - Fundamental Questions", 
+            "Exercise 1.2 - Concept Application", 
+            "Chapter Test - Most Likely Exam Questions", 
+            "Revision Exercise - Summary Problems" 
+        };
+    }
+
+    private string? _selectedExercise;
+    private bool _isExplanationLoading;
+    private string _explanationHtml = "";
+    private string? _currentFeedback;
+
+    private async Task SelectSubject(string subject)
+    {
+        _selectedSubject = subject;
+        _currentView = ExerciseView.ChapterSelection;
+        _isLoadingSyllabus = true;
+        await State.UpdateSubjectAsync(subject);
+        _isLoadingSyllabus = false;
+    }
+
+    private async Task SelectChapter(string chapter)
+    {
+        _selectedChapter = chapter;
+        _currentView = ExerciseView.ExerciseListing;
+        await State.UpdateChapterAsync(chapter); // Sync back to global state
+        await FetchExercisesAsync();
+    }
+
+    private async Task FetchExercisesAsync()
+    {
+        _isExercisesLoading = true;
+        _dynamicExercises.Clear();
+        
+        string prompt;
+        if (IsHindi) {
+            prompt = $"[EXERCISE:LIST] System: आप एक विशेषज्ञ @State.Board शिक्षक हैं। '{_selectedSubject}' विषय के अध्याय '{_selectedChapter}' के लिए पाठ्यपुस्तक में दिए गए विशेष अभ्यास अनुभागों (textbook question exercise sections) की एक छोटी सूची प्रदान करें। कृपया केवल अनुभागों के नाम एक सरल सूची के रूप में दें (जैसे: अभ्यास 1.1, अभ्यास 1.2, प्रश्नोत्तर)। यदि सामग्री हिंदी में है, तो नाम भी हिंदी में दें। अतिरिक्त विवरण न लिखें।";
+        } else {
+            prompt = $"[EXERCISE:LIST] System: You are an expert {State.Board} teacher. List the specific exercise sections (textbook question exercises) found in the official textbook for the chapter '{_selectedChapter}' in {_selectedSubject}. Provide only the short titles of the exercises as a plain list (e.g., Exercise 1.1, Exercise 1.2, Chapter Case Study). No extra text.";
+        }
+
+        var request = new ChatRequestDto
+        {
+            DeviceId = State.DeviceId,
+            Message = prompt,
+            Board = State.Board,
+            ClassLevel = State.ClassLevel,
+            Subject = _selectedSubject ?? State.Subject,
+            Chapter = _selectedChapter ?? State.Chapter
+        };
+
+        var response = await Api.SendChatMessageAsync(request);
+        if (response != null && !string.IsNullOrEmpty(response.Reply))
+        {
+            var lines = response.Reply.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var line in lines)
+            {
+                var cleaned = line.Trim();
+                // Strip list markers
+                cleaned = System.Text.RegularExpressions.Regex.Replace(cleaned, @"^[\d\.\-\*\•\s]+", "");
+                if (!string.IsNullOrEmpty(cleaned) && cleaned.Length < 100)
+                    _dynamicExercises.Add(cleaned);
+            }
+        }
+        
+        if (!_dynamicExercises.Any())
+        {
+            // Fallback if no exercises found
+            _dynamicExercises.Add(IsHindi ? "पाठ्यपुस्तक अभ्यास" : "Textbook Exercises");
+        }
+
+        _isExercisesLoading = false;
+        StateHasChanged();
+    }
+
+    private void GoBack()
+    {
+        if (_currentView == ExerciseView.ExerciseListing)
+            _currentView = ExerciseView.ChapterSelection;
+        else if (_currentView == ExerciseView.ChapterSelection)
+            _currentView = ExerciseView.SubjectSelection;
+    }
+
+    private async Task LoadExerciseExplanation(string exercise)
+    {
+        _selectedExercise = exercise;
+        _isExplanationLoading = true;
+        _explanationHtml = "";
+        _currentFeedback = null;
+
+        string prompt;
+        if (IsHindi) {
+            prompt = $"[EXERCISE:{exercise}] System: आप एक विशेषज्ञ @State.Board शिक्षक हैं। '{_selectedSubject}' विषय के अध्याय '{_selectedChapter}' से पाठ्यपुस्तक अभ्यास '{exercise}' (textbook question exercise) के लिए विस्तृत, चरण-दर-चरण समझाया गया उत्तर प्रदान करें। उत्तर को परीक्षा के लिए पूर्ण अंक प्राप्त करने के लिए सटीक बनाएं। मुख्य परिभाषाओं, उपयोग किए गए सूत्रों को हाइलाइट करें और स्पष्टता के लिए बुलेट पॉइंट्स का उपयोग करें। कृपया पूरा उत्तर हिंदी में दें।";
+        } else {
+            prompt = $"[EXERCISE:{exercise}] System: You are an expert {State.Board} teacher. Provide a detailed, step-by-step explained answer for textbook question exercise '{exercise}' from the chapter '{_selectedChapter}' in {_selectedSubject}. Format the answer to be perfect for an exam to get full marks. Highlight key definitions, formulas used, and use bullet points for clarity.";
+        }
+
+        var request = new ChatRequestDto
+        {
+            DeviceId = State.DeviceId,
+            Message = prompt,
+            Board = State.Board,
+            ClassLevel = State.ClassLevel,
+            Subject = _selectedSubject ?? State.Subject,
+            Chapter = _selectedChapter ?? State.Chapter
+        };
+
+        var response = await Api.SendChatMessageAsync(request);
+        if (response != null)
+        {
+            _explanationHtml = response.Reply.Replace("\n", "<br/>");
+        }
+        else
+        {
+            _explanationHtml = IsHindi ? "<p class='text-danger'>स्पष्टीकरण प्राप्त नहीं हो सका। कृपया पुनः प्रयास करें।</p>" : "<p class='text-danger'>Could not fetch explanation. Please try again.</p>";
+        }
+
+        _isExplanationLoading = false;
+    }
+
+    private async Task RegenerateExerciseExplanation()
+    {
+        if (_selectedExercise != null)
+        {
+            await LoadExerciseExplanation(_selectedExercise);
+        }
+    }
+
+    private async Task SubmitExerciseFeedback(string feedback)
+    {
+        _currentFeedback = feedback;
+        
+        var request = new FeedbackRequestDto
+        {
+            DeviceId = State.DeviceId,
+            Message = _explanationHtml, // Using raw html as message for now
+            Feedback = feedback,
+            Board = State.Board,
+            ClassLevel = State.ClassLevel,
+            Subject = _selectedSubject ?? State.Subject,
+            Chapter = _selectedChapter ?? State.Chapter
+        };
+
+        await Api.SubmitFeedbackAsync(request);
+        StateHasChanged();
+    }
+
+    private string GetSubjectIcon(string subject)
+    {
+        return subject switch
+        {
+            "Mathematics" => "📐",
+            "Science" => "🧪",
+            "Physics" => "⚛️",
+            "Chemistry" => "⚗️",
+            "Biology" => "🧬",
+            "English" => "📚",
+            "History" => "🏛️",
+            "Hindi" => "📝",
+            _ => "📓"
+        };
+    }
+}
+
+<style>
+    .backdrop-blur { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .markdown-body { line-height: 1.6; }
+    .x-small { font-size: 0.75rem; }
+    .letter-spacing-1 { letter-spacing: 1px; }
+    .fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .feedback-btn {
+        background: none;
+        border: none;
+        font-size: 1.25rem;
+        padding: 5px;
+        filter: grayscale(100%);
+        opacity: 0.5;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+
+    .feedback-btn:hover, .feedback-btn.active {
+        filter: grayscale(0%);
+        opacity: 1;
+        transform: scale(1.2);
+    }
+
+    .feedback-btn.active {
+        background: rgba(99, 102, 241, 0.1);
+        border-radius: 50%;
+    }
+</style>

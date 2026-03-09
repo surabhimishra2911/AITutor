@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>AITutor</title>
+    <base href="/" />
+    <link rel="stylesheet" href="_content/AITutor.Shared/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/AITutor.Shared/app.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="AITutor.styles.css" />
+    <link rel="icon" href="data:,">
+</head>
+
+<body>
+
+    <div class="status-bar-safe-area"></div>
+
+    <div id="app">Loading...</div>
+
+    <audio id="global-audio" style="display:none"></audio>
+
+    <script src="_framework/blazor.webview.js" autostart="false"></script>
+    <script>
+        const audio = document.getElementById('global-audio');
+
+        window.playAudio = (url, ticks) => {
+            console.log("Playing audio:", url);
+            audio.src = url;
+            audio.load();
+
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    console.error("Playback failed:", error);
+                    alert("Audio playback failed. Please ensure your device is not muted or check console for details: " + error.message);
+                    DotNet.invokeMethodAsync('AITutor.Shared', 'OnAudioEndedStatic', ticks);
+                });
+            }
+
+            audio.onended = () => {
+                console.log("Audio ended");
+                DotNet.invokeMethodAsync('AITutor.Shared', 'OnAudioEndedStatic', ticks);
+            };
+
+            audio.onerror = (e) => {
+                console.error("Audio Load Error", e);
+                DotNet.invokeMethodAsync('AITutor.Shared', 'OnAudioEndedStatic', ticks);
+            };
+        };
+
+        window.stopAudio = () => {
+            audio.pause();
+        };
+
+        // Pre-unlock for mobile
+        window.initAudio = () => {
+            console.log("Initializing audio context...");
+            audio.play().then(() => audio.pause()).catch(() => { });
+        };
+
+        window.scrollToBottom = (elementId) => {
+            const el = document.getElementById(elementId);
+            if (el) {
+                el.scrollTop = el.scrollHeight;
+            }
+        };
+    </script>
+
+</body>
+
+</html>

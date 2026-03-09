@@ -1,0 +1,239 @@
+@page "/syllabus"
+@inject AppState State
+@inject NavigationManager Nav
+
+<div class="page-container pb-5">
+    <div class="d-flex align-items-center gap-3 mb-4">
+        <button class="btn btn-link text-muted p-0 h3 mb-0" @onclick='() => Nav.NavigateTo("/")'>←</button>
+        <h1 class="mb-0">@State.Subject</h1>
+    </div>
+
+    @if (State.Syllabus != null)
+    {
+        var subjectProgress = GetSubjectProgress();
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-end mb-2">
+                <div>
+                    <span class="x-small fw-bold text-muted text-uppercase letter-spacing-1">Current Progress</span>
+                    <h2 class="h4 fw-bold mb-0">@subjectProgress% Complete</h2>
+                </div>
+                <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary px-3 py-2 x-small fw-bold">Daily Streak: 🔥 1</span>
+            </div>
+            <div class="progress-container shadow-sm" style="height: 10px; background: rgba(0,0,0,0.05);">
+                <div class="progress-bar" style="width: @subjectProgress%; background: var(--primary-gradient); border-radius: 10px;"></div>
+            </div>
+        </div>
+
+        <!-- Flattened List of Chapters -->
+        <div class="d-flex flex-column gap-4">
+            @foreach (var unit in State.Syllabus.Units)
+            {
+                <div class="unit-group">
+                    <div class="small fw-bold text-muted mb-3 text-uppercase opacity-75">Unit @unit.Number: @unit.Name</div>
+                    
+                    @foreach (var chapter in unit.Chapters)
+                    {
+                        var isSelected = _selectedChapter == chapter.Name;
+                        var isVisited = State.ChaptersVisited.Contains($"{State.Subject} • {chapter.Name}");
+                        var isPremium = chapter.Topics.Count > 5; // Logic: Larger chapters are premium
+
+                        <div class="glass-panel p-0 mb-3 overflow-hidden @(isSelected ? "border-primary-2 shadow-lg" : "")">
+                            <button class="w-100 d-flex align-items-center justify-content-between p-3 bg-transparent border-0"
+                                    @onclick="() => SelectChapter(chapter.Name)">
+                                <div class="d-flex align-items-center gap-3 text-start">
+                                     <div class="chapter-icon @(isVisited ? "visited" : "")">
+                                         @(isVisited ? "✅" : "📖")
+                                     </div>
+                                     <div>
+                                         <div class="d-flex align-items-center gap-2">
+                                             <div class="fw-bold @(isSelected ? "text-primary" : "text-dark")">@chapter.Name</div>
+                                             @if (isPremium) { <span class="premium-tag">PREMIUM</span> }
+                                             else { <span class="standard-tag">STANDARD</span> }
+                                         </div>
+                                         <div class="x-small text-muted">@chapter.Topics.Count Topics • @chapter.EstimatedHours hrs</div>
+                                     </div>
+                                </div>
+                                <div class="opacity-50">@(isSelected ? "🔼" : "🔽")</div>
+                            </button>
+
+                            @if (isSelected)
+                            {
+                                <div class="p-3 bg-light bg-opacity-50 border-top animate-slide-down">
+                                    @if (string.IsNullOrEmpty(_selectedTopic))
+                                    {
+                                        <div class="small fw-bold text-muted mb-3">SELECT A TOPIC TO START</div>
+                                        <div class="topic-grid mb-3">
+                                            @foreach (var topic in chapter.Topics)
+                                            {
+                                                <div class="topic-chip @(_selectedTopic == topic ? "active" : "")" 
+                                                     @onclick='() => SelectTopic(topic)'>
+                                                    @topic
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex justify-content-between align-items-center mb-4">
+                                            <div class="small fw-bold text-primary">TOPIC: @_selectedTopic</div>
+                                            <button class="btn btn-link btn-sm p-0 text-muted" @onclick='() => _selectedTopic = null'>Change →</button>
+                                        </div>
+
+                                        <div class="mode-container d-flex flex-column gap-3">
+                                            <!-- Flash Study -->
+                                            <div class="mode-card flash animate-slide-up" @onclick='() => ExplainTopic(_selectedTopic, "point-wise")'>
+                                                <div class="mode-icon">⚡</div>
+                                                <div class="mode-content">
+                                                    <div class="d-flex justify-content-between mb-1">
+                                                        <span class="fw-bold">Flash Study</span>
+                                                        <span class="mode-badge">Recommended</span>
+                                                    </div>
+                                                    <div class="xx-small opacity-75">Quick point-wise summary for revision.</div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Deep Dive -->
+                                            <div class="mode-card deep animate-slide-up" style="animation-delay: 0.1s" @onclick='() => ExplainTopic(_selectedTopic, "subjective")'>
+                                                <div class="mode-icon">📖</div>
+                                                <div class="mode-content">
+                                                    <div class="fw-bold mb-1">Deep Dive</div>
+                                                    <div class="xx-small opacity-75">Narrative style for thorough understanding.</div>
+                                                </div>
+                                            </div>
+
+                                            <!-- Practice -->
+                                            <div class="mode-card exam animate-slide-up" style="animation-delay: 0.2s" @onclick='() => ExplainTopic(_selectedTopic, "practice")'>
+                                                <div class="mode-icon">🏆</div>
+                                                <div class="mode-content">
+                                                    <div class="fw-bold mb-1">Exam Prep</div>
+                                                    <div class="xx-small opacity-75">Focused on key questions and practice.</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <div class="mt-4 pt-3 border-top">
+                                        <button class="btn btn-outline-secondary w-100 rounded-pill py-2 x-small fw-bold" 
+                                                @onclick='() => Nav.NavigateTo("/tutor")'>
+                                            💬 Just open Tutor chat
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <p class="text-muted">No syllabus data found for this selection.</p>
+        </div>
+    }
+</div>
+
+@code {
+    private HashSet<int> _expandedUnits = new() { 1, 2 };
+    private string? _selectedChapter;
+    private string? _selectedTopic;
+
+    private async Task SelectChapter(string chapter)
+    {
+        if (_selectedChapter == chapter)
+        {
+            _selectedChapter = null;
+        }
+        else
+        {
+            _selectedChapter = chapter;
+            _selectedTopic = null;
+            await State.UpdateChapterAsync(chapter);
+        }
+        StateHasChanged();
+    }
+
+    private void SelectTopic(string topic)
+    {
+        _selectedTopic = topic;
+    }
+
+    private void ExplainTopic(string topic, string style)
+    {
+        State.LastModule = style switch {
+            "point-wise" => "Flash Study",
+            "subjective" => "Deep Dive",
+            "practice" => "Exam Prep",
+            _ => "Generic"
+        };
+
+        var prompt = style switch
+        {
+            "point-wise" => State.PreferredLanguage == "hi" 
+                ? $"अध्याय '{State.Chapter}' से विषय '{topic}' को पॉइंट-वार (point-wise) फॉर्मेट में स्पष्ट शीर्षकों के साथ समझाएं।"
+                : $"Explain the topic '{topic}' from the chapter '{State.Chapter}' in point-wise format with clear headings.",
+            "subjective" => State.PreferredLanguage == "hi"
+                ? $"अध्याय '{State.Chapter}' से विषय '{topic}' को एक बातचीत के रूप में विस्तृत और वर्णनात्मक शैली में समझाएं।"
+                : $"Explain the topic '{topic}' from the chapter '{State.Chapter}' in a subjective, detailed narrative style as a conversation.",
+            "practice" => State.PreferredLanguage == "hi"
+                ? $"आइए विषय '{topic}' का अभ्यास करें। पहले मुझे एक संक्षिप्त सारांश दें और फिर मुझसे एक प्रश्न पूछें।"
+                : $"Let's practice the topic '{topic}'. Start by giving me a quick summary and then ask me a question.",
+            "full" => State.PreferredLanguage == "hi"
+                ? $"वास्तविक दुनिया के उदाहरणों के साथ {topic} की सामान्य अवधारणा को समझाएं।"
+                : $"Explain the general concept of {topic} with real-world examples.",
+            _ => State.PreferredLanguage == "hi" ? $"{topic} के बारे में बताएं" : $"Tell me about {topic}"
+        };
+        
+        State.Topic = topic;
+        State.PendingPrompt = prompt;
+        Nav.NavigateTo("/tutor");
+    }
+
+    private int GetSubjectProgress()
+    {
+        if (State.Syllabus == null) return 0;
+        var totalChapters = State.Syllabus.Units.Sum(u => u.Chapters.Count);
+        if (totalChapters == 0) return 0;
+        var visited = State.ChaptersVisited.Count(c => c.StartsWith(State.Subject));
+        return (visited * 100) / totalChapters;
+    }
+}
+
+<style>
+    .letter-spacing-1 { letter-spacing: 1px; }
+    .unit-group { border-left: 2px solid rgba(99, 102, 241, 0.1); padding-left: 16px; }
+    .chapter-icon { 
+        width: 40px; height: 40px; border-radius: 12px; 
+        background: #F3F4F6; display: flex; align-items: center; justify-content: center;
+        font-size: 1.2rem;
+    }
+    .chapter-icon.visited { background: #DCFCE7; }
+    
+    .border-primary-2 { border: 2px solid #6366F1 !important; }
+    
+    .topic-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .topic-chip { 
+        padding: 10px; background: white; border-radius: 12px; border: 1px solid #E5E7EB; 
+        font-size: 0.7rem; font-weight: 600; text-align: center; cursor: pointer;
+        transition: all 0.2s;
+    }
+    .topic-chip.active { background: #6366F1; color: white; border-color: #6366F1; }
+    
+    .mode-card {
+        padding: 16px; border-radius: 16px; display: flex; align-items: center; gap: 16px;
+        cursor: pointer; transition: transform 0.2s; border: 1px solid rgba(0,0,0,0.05);
+        background: white;
+    }
+    .mode-card:active { transform: scale(0.98); }
+    .mode-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+    
+    .mode-card.flash .mode-icon { background: #FEF3C7; }
+    .mode-card.deep .mode-icon { background: #DBEAFE; }
+    .mode-card.exam .mode-icon { background: #FCE7F3; }
+    
+    .mode-badge { font-size: 0.55rem; background: #6366F1; color: white; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; }
+    .xx-small { font-size: 0.65rem; }
+    .premium-tag { font-size: 0.5rem; background: #6366F1; color: white; padding: 2px 6px; border-radius: 4px; font-weight: 800; }
+    .standard-tag { font-size: 0.5rem; background: #F3F4F6; color: #6B7280; padding: 2px 6px; border-radius: 4px; font-weight: 800; }
+</style>

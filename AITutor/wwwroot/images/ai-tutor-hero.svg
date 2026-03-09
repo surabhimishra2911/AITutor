@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 480">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </radialGradient>
+
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="600" height="480" rx="36" fill="url(#bg)"/>
+
+  <!-- AI Orb -->
+  <g transform="translate(300 190)" filter="url(#glow)">
+    <circle r="92" fill="url(#g1)" opacity="0.95"/>
+    <circle r="68" fill="none" stroke="white" stroke-width="3"/>
+    <path d="M-40 -10 Q0 -40 40 -10" stroke="white" stroke-width="4" fill="none"/>
+    <path d="M-45 15 H45" stroke="white" stroke-width="3" fill="none"/>
+  </g>
+
+  <!-- Student -->
+  <g transform="translate(150 320)">
+    <circle r="22" fill="#374151"/>
+    <rect x="-30" y="22" width="60" height="40" rx="20" fill="#4B5563"/>
+  </g>
+
+  <!-- Knowledge Flow -->
+  <path d="M180 300 C240 260 260 240 300 220" stroke="#6366F1" stroke-width="3" fill="none"/>
+  <circle cx="300" cy="220" r="6" fill="#6366F1"/>
+
+  <!-- Subjects -->
+  <g font-family="Segoe UI" font-size="14" fill="#374151">
+    <rect x="380" y="110" rx="14" ry="14" width="140" height="38" fill="white"/>
+    <text x="450" y="135" text-anchor="middle">Biology</text>
+
+    <rect x="360" y="170" rx="14" ry="14" width="160" height="38" fill="white"/>
+    <text x="440" y="195" text-anchor="middle">Physics</text>
+
+    <rect x="390" y="230" rx="14" ry="14" width="130" height="38" fill="white"/>
+    <text x="455" y="255" text-anchor="middle">Maths</text>
+  </g>
+</svg>

@@ -1,0 +1,165 @@
+@using AITutor.Shared.Models
+@inject AppState State
+
+<div class="fade-in h-100 d-flex flex-column">
+    @if (IsLoading) {
+         <div class="text-center my-auto">
+             <div class="spinner-border text-primary mb-3" role="status"></div>
+             <p class="text-muted fw-bold">Generating your customized quiz...</p>
+             <p class="small text-muted">Analyzing curriculum and creating questions...</p>
+         </div>
+    }
+    else if (Questions != null && Questions.Count == 0) {
+        <div class="text-center my-auto p-4">
+            <div class="h1 mb-3">@(LoadFailed ? "⚠️" : "😕")</div>
+            <h5 class="fw-bold mb-2">@(LoadFailed ? "We couldn't load the quiz" : "No questions available for this topic")</h5>
+            <p class="text-muted mb-4">
+                @(LoadFailed 
+                    ? "There was a problem communicating with the AI. Please try again in a few moments." 
+                    : "We couldn't find specific matching questions for this topic in the curriculum.")
+            </p>
+            <button class="btn btn-outline-primary rounded-pill px-4" @onclick="GoBack">Try Again</button>
+        </div>
+    }
+    else if (CurrentQuestion != null) {
+        <div class="d-flex justify-content-between align-items-center mb-3">
+             <div class="d-flex align-items-center gap-2">
+                 <button class="btn btn-link text-muted p-0 text-decoration-none" @onclick="GoBack">✕ Quit</button>
+                 <span class="badge bg-white text-dark border shadow-sm px-3 py-2">@(Config?.Difficulty ?? "Medium") Level</span>
+             </div>
+             <small class="text-muted fw-bold">Question @(CurrentIndex + 1) / @(Questions?.Count ?? 0)</small>
+        </div>
+        
+        <!-- Question Card -->
+        <div class="card border-0 shadow-sm p-4 mb-3 bg-white" style="border-radius: 16px;">
+            <h5 class="fw-bold mb-4" style="line-height: 1.5;">@CurrentQuestion.Question</h5>
+            
+            <div class="d-flex flex-column gap-2">
+                @for (int i = 0; i < CurrentQuestion.Options.Count; i++)
+                {
+                    var index = i;
+                    var option = CurrentQuestion.Options[i];
+                    var isSelected = SelectedOptionIndex == index;
+                    var isCorrect = CurrentQuestion.CorrectIndex == index;
+                    var showResult = IsAnswered;
+                    
+                    string btnClass = "btn-light text-dark bg-white border";
+                    if (showResult) {
+                        if (isCorrect) btnClass = "btn-success text-white border-success";
+                        else if (isSelected) btnClass = "btn-danger text-white border-danger";
+                    } else if (isSelected) {
+                        btnClass = "btn-primary text-white border-primary";
+                    }
+
+                    <button class="btn @btnClass text-start p-3 rounded-3 shadow-sm d-flex" 
+                            style="transition: all 0.2s;"
+                            disabled="@IsAnswered"
+                            @onclick="() => SelectOption(index)">
+                        <span class="fw-bold me-2 opacity-75">@((char)('A' + index)).</span>
+                        <span>@option</span>
+                    </button>
+                }
+            </div>
+        </div>
+        
+        <!-- Explanation -->
+        @if (IsAnswered) {
+            <div class="alert @(IsCorrect ? "alert-success" : "alert-warning") border-0 shadow-sm mb-3 fade-in">
+                <div class="d-flex gap-3">
+                    <span class="h2 mb-0">@(IsCorrect ? "🎉" : "💡")</span>
+                    <div>
+                        <h6 class="fw-bold mb-1">@(IsCorrect ? "Correct!" : "Not quite.")</h6>
+                        <p class="mb-0 small opacity-75">@CurrentQuestion.Explanation</p>
+                    </div>
+                </div>
+            </div>
+        }
+        
+        <!-- Controls -->
+        <div class="mt-auto pt-3">
+            @if (!IsAnswered) {
+                 <button class="btn btn-primary w-100 py-3 rounded-pill fw-bold shadow hover-scale" 
+                         disabled="@(SelectedOptionIndex == null)"
+                         @onclick="SubmitAnswer">
+                    Check Answer
+                 </button>
+            } else {
+                 <div class="d-flex gap-2">
+                     @if (IsLastQuestion) {
+                         <button class="btn btn-outline-primary flex-grow-1 py-3 rounded-pill fw-bold shadow-sm hover-scale" 
+                                 disabled="@IsGeneratingMore"
+                                 @onclick="OnGenerateMore">
+                            @if (IsGeneratingMore) {
+                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                <span>Generating...</span>
+                            } else {
+                                <span>➕ More Questions</span>
+                            }
+                         </button>
+                     }
+                     <button class="btn btn-primary @(IsLastQuestion ? "flex-grow-1" : "w-100") py-3 rounded-pill fw-bold shadow hover-scale" 
+                             @onclick="NextQuestion">
+                        @(IsLastQuestion ? "Finish Quiz" : "Next Question →")
+                     </button>
+                 </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public QuizConfig? Config { get; set; }
+    [Parameter] public List<QuizQuestion>? Questions { get; set; }
+    [Parameter] public bool LoadFailed { get; set; }
+    [Parameter] public bool IsGeneratingMore { get; set; }
+    [Parameter] public EventCallback<QuizResult> OnComplete { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback OnGenerateMore { get; set; }
+    
+    private int CurrentIndex = 0;
+    private int? SelectedOptionIndex = null;
+    private bool IsAnswered = false;
+    private int CorrectCount = 0;
+    private List<QuizQuestion> IncorrectQuestions = new();
+    
+    // Derived properties
+    private QuizQuestion? CurrentQuestion => Questions != null && Questions.Count > CurrentIndex ? Questions[CurrentIndex] : null;
+    private bool IsLoading => Questions == null;
+
+    private async Task GoBack() {
+        await OnBack.InvokeAsync();
+    }
+    private bool IsLastQuestion => Questions != null && CurrentIndex >= Questions.Count - 1;
+    private bool IsCorrect => IsAnswered && SelectedOptionIndex == CurrentQuestion?.CorrectIndex;
+
+    private void SelectOption(int index) {
+        SelectedOptionIndex = index;
+    }
+
+    private void SubmitAnswer() {
+        IsAnswered = true;
+        if (IsCorrect) {
+             CorrectCount++;
+        } else {
+             if (CurrentQuestion != null) IncorrectQuestions.Add(CurrentQuestion);
+        }
+    }
+
+    private async Task NextQuestion() {
+        if (IsLastQuestion && Questions != null) {
+            var result = new QuizResult {
+                TotalQuestions = Questions.Count,
+                CorrectAnswers = CorrectCount,
+                IncorrectQuestions = IncorrectQuestions
+            };
+            await OnComplete.InvokeAsync(result);
+        } else {
+            CurrentIndex++;
+            SelectedOptionIndex = null;
+            IsAnswered = false;
+        }
+    }
+}
+<style>
+    .hover-scale:hover { transform: scale(1.02); }
+</style>

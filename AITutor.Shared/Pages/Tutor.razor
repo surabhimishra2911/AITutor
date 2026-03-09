@@ -1,0 +1,952 @@
+@page "/tutor"
+@using AITutor.Shared.Models
+@using System.Text.Json
+@inject AppState State
+@inject ApiService Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject HttpClient Http
+
+<div class="page-container pb-5">
+    <!-- Header with Back Button -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        @{
+            var backUrl = "/syllabus";
+        }
+        <button class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2 text-dark" 
+                @onclick='() => Nav.NavigateTo(backUrl)'>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            <span class="fw-bold">@(State.PreferredLanguage == "hi" ? "वापस" : "Back")</span>
+        </button>
+        <div class="d-flex align-items-center gap-2">
+            <select class="form-select form-select-sm rounded-pill px-3 shadow-sm border-0 bg-light" 
+                    @bind="State.PreferredLanguage" style="width: auto; font-weight: 600;">
+                <option value="en">English</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+                <option value="mr">मराठी (Marathi)</option>
+            </select>
+            <span class="badge @(State.Board == "CBSE" ? "bg-primary" : "bg-success") text-white rounded-pill px-3 py-1">
+                @State.Board
+            </span>
+        </div>
+    </div>
+
+    <!-- Breadcrumb -->
+    <p class="text-muted d-flex align-items-center gap-2 mb-2 small">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>@(State.PreferredLanguage == "hi" ? "कक्षा" : "Class") @State.ClassLevel • @State.Subject</span>
+        <span class="fw-bold text-dark">→ @State.Chapter</span>
+    </p>
+
+    <!-- Topic Navigation Bar -->
+    @{
+        var currentChapter = State.Syllabus?.Units
+            .SelectMany(u => u.Chapters)
+            .FirstOrDefault(c => c.Name == State.Chapter);
+    }
+    
+    @if (currentChapter?.Topics.Any() == true)
+    {
+        <div class="topic-nav-container mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="x-small fw-bold text-muted text-uppercase letter-spacing-1">@(State.PreferredLanguage == "hi" ? "इकाई विषय" : "Unit Topics")</span>
+                <span class="x-small text-primary fw-bold">@currentChapter.Topics.Count @(State.PreferredLanguage == "hi" ? "विषय" : "topics")</span>
+            </div>
+            <div class="topic-scroll-area">
+                @foreach (var topic in currentChapter.Topics)
+                {
+                    var isExplained = State.ExplainedTopics.Contains(topic);
+                    <button class="topic-chip @(isExplained ? "active" : "")"
+                            @onclick='() => ExplainTopic(topic)'>
+                        @topic
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Quick Actions -->
+    <div class="follow-up-section mb-4">
+        <h6 class="x-small fw-bold mb-3 text-muted text-uppercase letter-spacing-1 d-flex align-items-center gap-2">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+            <span>@(State.PreferredLanguage == "hi" ? "त्वरित क्रियाएं" : "Quick Actions")</span>
+        </h6>
+        <div class="mastery-grid">
+            <button class="mastery-item" 
+                    @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? $"{State.Chapter} से विस्तृत चरणों के साथ एक हल किया गया उदाहरण दें।" : $"Give me a solved example from {State.Chapter} with detailed steps.")'>
+                <div class="m-icon-pro">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A5 5 0 0 0 8 8"/>
+                        <path d="M9 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5"/>
+                        <line x1="12" y1="22" x2="12" y2="18"/>
+                        <line x1="8" y1="22" x2="16" y2="22"/>
+                    </svg>
+                </div>
+                <div class="m-text">@(State.PreferredLanguage == "hi" ? "हल किया गया उदाहरण" : "Solved Example")</div>
+                <div class="m-desc">@(State.PreferredLanguage == "hi" ? "स्टेप-बाय-स्टेप समाधान" : "Step-by-step solution")</div>
+            </button>
+            <button class="mastery-item" 
+                    @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? $"बोर्ड परीक्षा पैटर्न के आधार पर {State.Chapter} के लिए 5-प्रश्नों का मॉक टेस्ट बनाएं।" : $"Create a 5-question mock test for {State.Chapter} based on board exam pattern.")'>
+                <div class="m-icon-pro">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <circle cx="12" cy="12" r="6"/>
+                        <circle cx="12" cy="12" r="2"/>
+                    </svg>
+                </div>
+                <div class="m-text">@(State.PreferredLanguage == "hi" ? "मॉक टेस्ट" : "Mock Test")</div>
+                <div class="m-desc">@(State.PreferredLanguage == "hi" ? "परीक्षा के लिए अभ्यास" : "Practice for exams")</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="chat-container mb-5 pb-5" id="chat-scroll-area">
+        @if (State.Chat.Count == 0)
+        {
+            @if (_isLoadingInitial)
+            {
+                <div class="lesson-startup-overlay text-center p-5 animate-fade-in">
+                    <div class="ai-avatar-lg mb-4 mx-auto pulse-glow">
+                        <img src="images/ai_tutor_mascot_pro.png" alt="AI" />
+                    </div>
+                    <h3 class="fw-bold text-dark mb-2">@(State.PreferredLanguage == "hi" ? "आपका पाठ तैयार किया जा रहा है" : "Preparing Your Lesson")</h3>
+                    <p class="text-muted">@(State.PreferredLanguage == "hi" ? "महारत हासिल करना" : "Mastering") @State.Chapter: @State.LastTopic</p>
+                    <div class="d-flex justify-content-center gap-2 mt-4">
+                        <div class="dot-typing"><span></span><span></span><span></span></div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <!-- Welcome State -->
+                <div class="welcome-lesson text-center p-5 animate-fade-in">
+                    <div class="lesson-icon-pro mb-3 mx-auto">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5">
+                            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                            <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>
+                        </svg>
+                    </div>
+                        <h4 class="fw-bold text-dark">@(State.PreferredLanguage == "hi" ? $"{State.Chapter} में आपका स्वागत है" : $"Welcome to {State.Chapter}")</h4>
+                        <p class="text-muted small mb-4">@(State.PreferredLanguage == "hi" ? "ऊपर दिए गए विषय को चुनें या इनमें से किसी एक से शुरू करें:" : "Select a topic above or start with one of these:")</p>
+                        <div class="quick-actions d-flex flex-wrap gap-2 justify-content-center">
+                            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" 
+                                    @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? $"{State.Chapter} को सरल शब्दों में समझाएं।" : $"Explain {State.Chapter} in simple terms.")'>
+                                📖 @(State.PreferredLanguage == "hi" ? "अध्याय समझाएं" : "Explain Chapter")
+                            </button>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" 
+                                    @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? $"{State.Chapter} का त्वरित अवलोकन दें।" : $"Give me a quick overview of {State.Chapter}.")'>
+                                ⚡ @(State.PreferredLanguage == "hi" ? "त्वरित अवलोकन" : "Quick Overview")
+                            </button>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" 
+                                    @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? $"परीक्षा के लिए {State.Chapter} में सबसे महत्वपूर्ण विषय कौन से हैं?" : $"What are the most important topics in {State.Chapter} for exams?")'>
+                                🎯 @(State.PreferredLanguage == "hi" ? "परीक्षा फोकस" : "Exam Focus")
+                            </button>
+                        </div>
+                </div>
+            }
+        }
+        else
+        {
+            @foreach (var msg in State.Chat)
+            {
+                var isLastAi = msg.Role == ChatRole.Assistant && msg == State.Chat.LastOrDefault(m => m.Role == ChatRole.Assistant);
+
+                <div class="chat-bubble-wrapper @(msg.Role == ChatRole.User ? "user-msg" : "ai-msg") mb-4 animate-slide-up">
+                    @if (msg.Role == ChatRole.Assistant)
+                    {
+                        <div class="ai-avatar-pro me-2">
+                            <img src="images/ai_tutor_mascot_pro.png" alt="AI" />
+                        </div>
+                    }
+
+                    <div class="chat-bubble-card @(msg.Role == ChatRole.User ? "user-bubble" : "ai-bubble")">
+                        @if (msg.Role == ChatRole.Assistant)
+                        {
+                            <div class="card-header-tools d-flex justify-content-between align-items-center mb-2">
+                                <span class="x-small fw-bold text-muted text-uppercase">Tutor</span>
+                                <div class="lesson-tools d-flex gap-2">
+                                    @if (isLastAi)
+                                    {
+                                        <button class="tool-btn-sm" @onclick="RegenerateLastAnswer" title="Regenerate">
+                                            🔄
+                                        </button>
+                                    }
+                                    <button class="tool-btn-sm" @onclick="() => PlayAudio(msg)" 
+                                            disabled="@msg.IsLoadingAudio" title="Read Aloud">
+                                        @if (msg.IsLoadingAudio)
+                                        {
+                                            <span class="spinner-border spinner-border-sm"></span>
+                                        }
+                                        else if (msg.IsPlaying)
+                                        {
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                                                <rect x="6" y="6" width="12" height="12"/>
+                                            </svg>
+                                        }
+                                        else
+                                        {
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                                                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                            </svg>
+                                        }
+                                    </button>
+                                </div>
+                            </div>
+                        }
+
+                        <!-- Message Content -->
+                        <div class="bubble-content">
+                            @{
+                                var (msgContent, suggestion) = ParseSuggestion(msg.Text);
+                                var (cleanTranslated, suggestionT) = (!string.IsNullOrEmpty(msg.TranslatedText)) 
+                                    ? ParseSuggestion(msg.TranslatedText) 
+                                    : (string.Empty, string.Empty);
+
+                                if (isLastAi)
+                                {
+                                    _suggestedNextStep = !string.IsNullOrEmpty(suggestionT) ? suggestionT : suggestion;
+                                }
+                            }
+
+                            @if (msg.Role == ChatRole.Assistant && msgContent.Trim().StartsWith("[{") && msgContent.Trim().EndsWith("}]"))
+                            {
+                                var questions = new List<QuizQuestion>();
+                                try { 
+                                    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                                    questions = JsonSerializer.Deserialize<List<QuizQuestion>>(msgContent, options); 
+                                } catch { }
+                                
+                                <div class="chat-quiz-preview p-3 border rounded-3 bg-light mt-2">
+                                    <div class="fw-bold mb-2">📝 Mock Test Ready</div>
+                                    <p class="x-small text-muted mb-3">I've prepared @(questions?.Count ?? 0) questions for you.</p>
+                                    <div class="d-grid gap-2">
+                                        @if (questions != null)
+                                        {
+                                            @foreach (var (q, idx) in questions.Select((val, i) => (val, i)))
+                                            {
+                                                <div class="panel p-3 bg-white shadow-sm border-0 mb-2">
+                                                    <div class="fw-bold small mb-2">Q@(idx + 1): @q.Question</div>
+                                                    <div class="d-flex flex-column gap-1">
+                                                        @foreach (var opt in q.Options)
+                                                        {
+                                                            <div class="x-small p-2 border rounded-pill text-muted">@opt</div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                    <button class="btn btn-primary btn-sm rounded-pill mt-2 w-100" 
+                                            @onclick='() => { State.SelectedTab = "quiz"; Nav.NavigateTo("/"); }'>
+                                        Go to Quiz Hub for Interactive Mode
+                                    </button>
+                                </div>
+                            }
+                            else if (msg.Role == ChatRole.Assistant && State.PreferredLanguage != "en" && !string.IsNullOrEmpty(msg.TranslatedText))
+                            {
+                                <div class="translated-text mb-3">
+                                    @((MarkupString)cleanTranslated.Replace("\n", "<br/>"))
+                                </div>
+                                <details class="original-text-toggle">
+                                    <summary class="x-small text-muted cursor-pointer">@(State.PreferredLanguage == "hi" ? "मूल टेक्स्ट दिखाएं (अंग्रेजी)" : "Show Original (English)")</summary>
+                                    <div class="mt-2 p-2 bg-light rounded x-small text-dark">
+                                        @((MarkupString)msgContent.Replace("\n", "<br/>"))
+                                    </div>
+                                </details>
+                            }
+                            else
+                            {
+                                <span>@((MarkupString)msgContent.Replace("\n", "<br/>"))</span>
+                            }
+                        </div>
+
+                        <!-- Feedback (AI messages only) -->
+                        @if (msg.Role == ChatRole.Assistant)
+                        {
+                            <div class="bubble-footer mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
+                                <span class="x-small text-muted">Was this helpful?</span>
+                                @if (isLastAi && !_isLoading)
+                                {
+                                    <div class="next-step-chips d-flex flex-wrap gap-2">
+                                        @if (!string.IsNullOrEmpty(_suggestedNextStep))
+                                        {
+                                            <button class="chip-step suggestion-pulse" @onclick='() => ExplainTopic(_suggestedNextStep)'>
+                                                🎓 @(State.PreferredLanguage == "hi" ? $"अगला: {_suggestedNextStep}" : $"Next: {_suggestedNextStep}")
+                                            </button>
+                                        }
+                                        <button class="chip-step" @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? "इसके बारे में और भी विस्तार से और बारीकियां बताएं।" : "Tell me more advanced details and nuances about this topic.")'>
+                                            🔍 @(State.PreferredLanguage == "hi" ? "गहराई" : "Deepen")
+                                        </button>
+                                        <button class="chip-step" @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? "मुझे बताएं कि इस अवधारणा का वास्तविक जीवन की समस्याओं में कैसे उपयोग किया जाता है।" : "Show me how this concept is applied in real-life problems and scenarios.")'>
+                                            💡 @(State.PreferredLanguage == "hi" ? "लागू करें" : "Apply")
+                                        </button>
+                                        <button class="chip-step" @onclick='() => SetPrompt(State.PreferredLanguage == "hi" ? "इस पर एक चुनौतीपूर्ण प्रश्न के साथ मेरा परीक्षण करें!" : "Test me with a challenging question on this concept!")'>
+                                            📝 @(State.PreferredLanguage == "hi" ? "अभ्यास करें" : "Practice")
+                                        </button>
+                                    </div>
+                                }
+                                <div class="feedback-tools d-flex gap-2">
+                                    <button class="feedback-btn-sm @(msg.Feedback == "good" ? "active" : "")"
+                                            @onclick='() => SubmitFeedback(msg, "good")' title="Helpful">
+                                        👍
+                                    </button>
+                                    <button class="feedback-btn-sm @(msg.Feedback == "not-satisfied" ? "active" : "")"
+                                            @onclick='() => SubmitFeedback(msg, "not-satisfied")' title="Not helpful">
+                                        👎
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- Typing Indicator -->
+            @if (_isLoading)
+            {
+                <div class="chat-bubble-wrapper ai-msg mb-4">
+                    <div class="ai-avatar-pro me-2">
+                        <img src="images/ai_tutor_mascot_pro.png" alt="AI" />
+                    </div>
+                    <div class="chat-bubble-card ai-bubble">
+                        <div class="typing-indicator">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <!-- Input Section (Fixed Bottom) -->
+    <div class="doubt-section fixed-bottom bg-white border-top shadow-lg p-3">
+        <div class="container p-0">
+            <div class="d-flex gap-2 align-items-end">
+                <textarea class="form-control rounded-4 bg-light border-0 py-2 px-3" 
+                          rows="1"
+                          placeholder="@(State.PreferredLanguage == "hi" ? $"{State.Chapter} के बारे में कुछ भी पूछें..." : $"Ask anything about {State.Chapter}...")"
+                          @bind="_prompt" 
+                          @bind:event="oninput"
+                          @onkeydown="HandleKeyDown"
+                          disabled="@_isLoading"
+                          style="resize: none; font-size: 0.95rem; max-height: 100px;">
+                </textarea>
+                <button class="btn btn-primary rounded-circle shadow p-2"
+                        style="width: 44px; height: 44px;"
+                        @onclick="SendAsync"
+                        disabled="@(_isLoading || string.IsNullOrWhiteSpace(_prompt))">
+                    @if (_isLoading)
+                    {
+                        <span class="spinner-border spinner-border-sm"></span>
+                    }
+                    else
+                    {
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+ 
+@implements IDisposable
+
+@code {
+    private string _prompt = string.Empty;
+    private bool _isLoading = false;
+    private bool _isLoadingInitial = false;
+    private string _suggestedNextStep = string.Empty;
+    private DotNetObjectReference<Tutor>? _objRef;
+    private static Tutor? _instance;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _instance = this;
+        _objRef = DotNetObjectReference.Create(this);
+        State.OnChange += StateHasChanged;
+
+        // Handle pending prompt from previous page (topic selection)
+        if (!string.IsNullOrEmpty(State.PendingPrompt))
+        {
+            var p = State.PendingPrompt;
+            State.PendingPrompt = null;
+            _prompt = p;
+            _isLoadingInitial = true;
+            StateHasChanged();
+            
+            await Task.Delay(300);
+            await SendAsync();
+            _isLoadingInitial = false;
+        }
+        else if (State.Chat.Any())
+        {
+            await ScrollToBottom();
+        }
+    }
+
+    public void Dispose()
+    {
+        State.OnChange -= StateHasChanged;
+        _objRef?.Dispose();
+        if (_instance == this) _instance = null;
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SendAsync();
+        }
+    }
+
+    private async Task ExplainTopic(string topic)
+    {
+        if (!State.ExplainedTopics.Contains(topic))
+        {
+            State.ExplainedTopics.Add(topic);
+        }
+        State.Topic = topic;
+        await SetPrompt(State.PreferredLanguage == "hi" 
+            ? $"विषय '{topic}' के बारे में विस्तार से बताएं।" 
+            : $"Explain the topic '{topic}' from {State.Chapter} in detail.");
+    }
+
+    private async Task SetPrompt(string text)
+    {
+        _prompt = text;
+        await SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_prompt) || _isLoading)
+            return;
+
+        var userText = _prompt.Trim();
+        _prompt = string.Empty;
+        _isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            _suggestedNextStep = string.Empty; // Reset on new send
+            await State.AddUserMessageAsync(userText);
+            await ScrollToBottom();
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+            await ScrollToBottom();
+        }
+    }
+
+    private async Task ScrollToBottom()
+    {
+        await Task.Delay(50);
+        await JS.InvokeVoidAsync("scrollToBottom", "chat-scroll-area");
+    }
+
+    private async Task RegenerateLastAnswer()
+    {
+        var lastUserMsg = State.Chat.LastOrDefault(m => m.Role == ChatRole.User);
+        var lastAiMsg = State.Chat.LastOrDefault(m => m.Role == ChatRole.Assistant);
+
+        if (lastUserMsg == null) return;
+
+        var promptText = lastUserMsg.Text;
+
+        // Remove both messages first
+        if (lastAiMsg != null) State.Chat.Remove(lastAiMsg);
+        State.Chat.Remove(lastUserMsg);
+
+        // Re-send
+        _isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            await State.AddUserMessageAsync(promptText);
+            await ScrollToBottom();
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SubmitFeedback(ChatMessage msg, string feedback)
+    {
+        msg.Feedback = feedback;
+
+        var request = new FeedbackRequestDto
+        {
+            DeviceId = State.DeviceId,
+            Message = msg.Text,
+            Feedback = feedback,
+            Board = State.Board,
+            ClassLevel = State.ClassLevel,
+            Subject = State.Subject,
+            Chapter = State.Chapter
+        };
+
+        await Api.SubmitFeedbackAsync(request);
+        StateHasChanged();
+    }
+
+    private async Task PlayAudio(ChatMessage msg)
+    {
+        await JS.InvokeVoidAsync("initAudio");
+
+        if (msg.IsPlaying)
+        {
+            await JS.InvokeVoidAsync("stopAudio");
+            msg.IsPlaying = false;
+            return;
+        }
+
+        // Stop all other playing audio
+        foreach (var m in State.Chat) m.IsPlaying = false;
+
+        if (string.IsNullOrEmpty(msg.AudioUrl))
+        {
+            msg.IsLoadingAudio = true;
+            StateHasChanged();
+
+            var textToSpeak = (State.PreferredLanguage != "en" && !string.IsNullOrEmpty(msg.TranslatedText))
+                ? msg.TranslatedText
+                : msg.Text;
+
+            var cleanText = System.Text.RegularExpressions.Regex.Replace(textToSpeak, @"[*#_>]", "");
+
+            msg.AudioUrl = await Api.GetTtsAudioUrlAsync(cleanText, State.PreferredLanguage);
+            msg.IsLoadingAudio = false;
+        }
+
+        if (!string.IsNullOrEmpty(msg.AudioUrl))
+        {
+            var baseUrl = Http.BaseAddress?.ToString().TrimEnd('/') ?? "http://127.0.0.1:5050";
+            var fullUrl = $"{baseUrl}/{msg.AudioUrl.Replace("backend/media/", "media/")}";
+            await JS.InvokeVoidAsync("playAudio", fullUrl, msg.At.Ticks.ToString());
+            msg.IsPlaying = true;
+        }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnAudioEnded(string msgTicks)
+    {
+        var msg = State.Chat.FirstOrDefault(m => m.At.Ticks.ToString() == msgTicks);
+        if (msg != null)
+        {
+            msg.IsPlaying = false;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable("OnAudioEndedStatic")]
+    public static void OnAudioEndedStatic(string ticks) => _instance?.OnAudioEnded(ticks);
+
+    private (string Text, string Suggestion) ParseSuggestion(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return (text, string.Empty);
+
+        // Normalize JSON leaks for cleaner output, but allow rendering
+        var normText = text.Trim();
+
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"\[NEXT_STEP:\s*(.*?)\]");
+        if (match.Success)
+        {
+            var suggestion = match.Groups[1].Value.Trim();
+            var cleanText = text.Replace(match.Value, "").Trim();
+            return (cleanText, suggestion);
+        }
+        return (text, string.Empty);
+    }
+}
+
+<style>
+    /* Topic Navigation */
+    .topic-nav-container {
+        margin: 0 -1rem;
+        padding: 0 1rem;
+    }
+
+    .topic-scroll-area {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        padding: 5px 0 15px 0;
+        scrollbar-width: none;
+    }
+
+    .topic-scroll-area::-webkit-scrollbar {
+        display: none;
+    }
+
+    .topic-chip {
+        background: white;
+        border: 1px solid rgba(99, 102, 241, 0.15);
+        color: #4B5563;
+        padding: 8px 20px;
+        border-radius: 50px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+
+    .topic-chip:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        color: var(--primary);
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+    }
+
+    .topic-chip.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+        box-shadow: 0 4px 12px rgba(67, 56, 202, 0.3);
+    }
+
+    /* Mastery Grid */
+    .mastery-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    .mastery-item {
+        background: white;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 16px;
+        text-align: left;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        cursor: pointer;
+    }
+
+    .mastery-item:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        box-shadow: 0 8px 16px rgba(0,0,0,0.06);
+    }
+
+    .mastery-item:active {
+        transform: scale(0.98);
+    }
+
+    .m-icon-pro {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(67, 56, 202, 0.08);
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 8px;
+    }
+
+    .m-text {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #1E293B;
+    }
+
+    .m-desc {
+        font-size: 0.75rem;
+        color: #64748B;
+        font-weight: 500;
+    }
+
+    /* Welcome State & Startup Overlay */
+    .lesson-startup-overlay {
+        height: 60vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .ai-avatar-lg {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: white;
+        border: 4px solid rgba(67, 56, 202, 0.1);
+        padding: 5px;
+        overflow: hidden;
+    }
+
+    .ai-avatar-lg img {
+        width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+    }
+
+    .dot-typing {
+        display: flex; gap: 4px;
+    }
+    .dot-typing span {
+        width: 10px; height: 10px; border-radius: 50%; background: var(--primary);
+        animation: dotPulse 1s infinite alternate;
+    }
+    .dot-typing span:nth-child(2) { animation-delay: 0.2s; }
+    .dot-typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @@keyframes dotPulse { from { opacity: 0.3; transform: scale(0.8); } to { opacity: 1; transform: scale(1.1); } }
+
+    .lesson-icon-pro {
+        width: 80px;
+        height: 80px;
+        border-radius: 24px;
+        background: rgba(67, 56, 202, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Chat Container */
+    .chat-container {
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        max-height: calc(100vh - 280px);
+        padding-bottom: 20px;
+        scroll-behavior: smooth;
+    }
+
+    .chat-bubble-wrapper {
+        display: flex;
+        width: 100%;
+    }
+
+    .user-msg {
+        justify-content: flex-end;
+    }
+
+    .ai-msg {
+        justify-content: flex-start;
+    }
+
+    .ai-avatar-pro {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: white;
+        border: 1px solid #E2E8F0;
+        padding: 2px;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .ai-avatar-pro img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+    }
+
+    .chat-bubble-card {
+        max-width: 85%;
+        padding: 14px 18px;
+        border-radius: 18px;
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+
+    .user-bubble {
+        background: var(--primary);
+        color: white;
+        border-bottom-right-radius: 4px;
+        box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
+    }
+
+    .ai-bubble {
+        background: white;
+        color: #1E293B;
+        border-bottom-left-radius: 4px;
+        border: 1px solid rgba(0,0,0,0.06);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+
+    .card-header-tools {
+        opacity: 0.8;
+    }
+
+    .tool-btn-sm {
+        background: none;
+        border: 1px solid #E5E7EB;
+        border-radius: 6px;
+        width: 26px;
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .tool-btn-sm:hover {
+        background: #F3F4F6;
+        border-color: #D1D5DB;
+    }
+
+    .feedback-btn-sm {
+        background: none;
+        border: none;
+        font-size: 1rem;
+        padding: 4px;
+        filter: grayscale(100%);
+        opacity: 0.5;
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+
+    .feedback-btn-sm:hover,
+    .feedback-btn-sm.active {
+        filter: grayscale(0%);
+        opacity: 1;
+        transform: scale(1.15);
+    }
+
+    .feedback-tools {
+        position: relative;
+    }
+
+    .next-step-chips {
+        margin-left: 10px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: none;
+    }
+    .next-step-chips::-webkit-scrollbar { display: none; }
+
+    .chip-step {
+        background: #F1F5F9;
+        border: 1px solid #E2E8F0;
+        border-radius: 50px;
+        padding: 4px 12px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        color: #475569;
+        white-space: nowrap;
+        transition: all 0.2s;
+    }
+    .chip-step:hover {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+        transform: translateY(-1px);
+    }
+
+    /* Typing Indicator */
+    .typing-indicator {
+        display: flex;
+        gap: 4px;
+        padding: 8px 4px;
+    }
+
+    .typing-indicator span {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: var(--primary);
+        border-radius: 50%;
+        animation: bounce 1.4s infinite ease-in-out;
+    }
+
+    .typing-indicator span:nth-child(1) { animation-delay: 0s; }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @@keyframes bounce {
+        0%, 80%, 100% { transform: scale(0); opacity: 0.5; }
+        40% { transform: scale(1.0); opacity: 1; }
+    }
+
+    /* Bottom Input */
+    .doubt-section {
+        backdrop-filter: blur(10px);
+        background: rgba(255,255,255,0.95) !important;
+    }
+
+    .doubt-section textarea {
+        transition: box-shadow 0.2s;
+    }
+
+    .doubt-section textarea:focus {
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+        outline: none;
+    }
+
+    /* Animations */
+    @@keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @@keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in {
+        animation: fadeIn 0.3s ease-out;
+    }
+
+    .animate-slide-up {
+        animation: slideUp 0.3s ease-out;
+    }
+
+    /* Utility Classes */
+    .x-small {
+        font-size: 0.7rem;
+    }
+
+    .letter-spacing-1 {
+        letter-spacing: 0.5px;
+    }
+
+    .cursor-pointer {
+        cursor: pointer;
+    }
+
+    /* Original Text Toggle */
+    .original-text-toggle summary {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .original-text-toggle summary:hover {
+        color: var(--primary);
+    }
+</style>

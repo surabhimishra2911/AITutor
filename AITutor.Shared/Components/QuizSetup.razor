@@ -1,0 +1,123 @@
+@using AITutor.Shared.Models
+@inject AppState State
+
+<div class="fade-in">
+    <div class="d-flex align-items-center mb-4">
+        <button class="btn btn-link text-decoration-none p-0 me-2 text-dark" @onclick="GoBack">
+            <span class="h4 mb-0">←</span>
+        </button>
+        <h5 class="fw-bold mb-0">Configure Quiz</h5>
+    </div>
+
+    <!-- Difficulty -->
+    <div class="mb-4">
+        <label class="form-label fw-bold small text-uppercase text-muted">Difficulty Level</label>
+        <div class="d-flex gap-2">
+            @foreach (var level in new[] { "Easy", "Medium", "Hard" })
+            {
+                <button class="btn @(Config.Difficulty == level ? "btn-primary" : "btn-light text-dark border") flex-grow-1 shadow-sm"
+                        style="transition: all 0.2s;"
+                        @onclick="() => Config.Difficulty = level">
+                    @level
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Topics -->
+    <div class="mb-4">
+        <label class="form-label fw-bold small text-uppercase text-muted">Select Topics</label>
+        <div class="panel border-0 shadow-sm bg-white" style="max-height: 400px; overflow-y: auto; border-radius: 12px;">
+            @if (IsLoading)
+            {
+                <div class="p-4 text-center">
+                    <div class="spinner-border text-primary spinner-border-sm me-2"></div>
+                    <span class="text-muted">Loading syllabuses...</span>
+                </div>
+            }
+            else if (AllSyllabuses.Any())
+            {
+                @foreach (var syllabus in AllSyllabuses)
+                {
+                    <div class="p-3 bg-light fw-bold x-small text-uppercase text-primary border-bottom">@syllabus.Subject</div>
+                    <div class="list-group list-group-flush mb-2">
+                        @foreach (var chapter in syllabus.Units.SelectMany(u => u.Chapters))
+                        {
+                            var topicKey = $"{syllabus.Subject}: {chapter.Name}";
+                            var isSelected = Config.SelectedTopics.Contains(topicKey);
+                            <button class="list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3 border-0 @(isSelected ? "bg-primary-subtle text-primary fw-bold" : "")"
+                                    @onclick="() => ToggleTopic(topicKey)">
+                                <span class="small">@chapter.Name</span>
+                                @if (isSelected)
+                                {
+                                    <span>✓</span>
+                                }
+                            </button>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="p-4 text-center text-muted">
+                    No subjects selected. Please add subjects in Settings.
+                </div>
+            }
+        </div>
+    </div>
+
+    <button class="btn btn-primary w-100 rounded-pill py-3 fw-bold shadow hover-scale" 
+            @onclick="Start" 
+            disabled="@(Config.SelectedTopics.Count == 0)">
+        Start Unified Quiz
+    </button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback<QuizConfig> OnStart { get; set; }
+    [Parameter] public QuizConfig? InitialConfig { get; set; }
+
+    private QuizConfig Config { get; set; } = new();
+    private List<SyllabusDto> AllSyllabuses { get; set; } = new();
+    private bool IsLoading { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        IsLoading = true;
+        AllSyllabuses = await State.GetSyllabusesForSubjectsAsync(State.SelectedSubjects);
+        IsLoading = false;
+
+        if (InitialConfig != null)
+        {
+            Config = InitialConfig;
+            // Migration: Ensure existing topics have subject prefix if possible
+            // For now, we'll just use what's passed.
+        }
+    }
+
+    private async Task GoBack()
+    {
+        await OnBack.InvokeAsync();
+    }
+
+    private void ToggleTopic(string topic)
+    {
+        if (Config.SelectedTopics.Contains(topic))
+            Config.SelectedTopics.Remove(topic);
+        else
+            Config.SelectedTopics.Add(topic);
+    }
+
+    private async Task Start()
+    {
+        if (Config.SelectedTopics.Any())
+        {
+            await OnStart.InvokeAsync(Config);
+        }
+    }
+}
+<style>
+    .hover-scale:hover { transform: scale(1.02); }
+    .bg-primary-subtle { background-color: rgba(13, 110, 253, 0.1); }
+</style>

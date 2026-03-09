@@ -1,0 +1,283 @@
+@page "/onboarding"
+@using AITutor.Shared.Services
+@inject AppState State
+@inject NavigationManager Nav
+
+<div class="page-container">
+    @if (State.CurrentScreen == "welcome")
+    {
+        <div class="text-center py-5">
+            <div class="animate-float mb-5">
+                <div style="font-size: 5rem;">🎓</div>
+                <div style="font-size: 4rem;">📚</div>
+            </div>
+            
+            <h1 class="display-5 mb-3">✨ Your AI Tutor is Ready! ✨</h1>
+            <p class="lead mb-5 text-muted">Learn at your pace, ace your exams</p>
+            
+            <button class="btn-primary w-100 mb-3" @onclick='() => State.CurrentScreen = "grade-select"'>
+                🚀 Start Your Journey
+            </button>
+            <button class="btn btn-outline-danger w-100 mb-4 rounded-pill py-2" @onclick='() => { State.Logout(); Nav.NavigateTo("/login"); }'>
+                Switch Account / Logout 🔙
+            </button>
+            @if (State.IsOnboarded)
+            {
+                <button class="btn btn-link text-muted w-100" @onclick='() => Nav.NavigateTo("/")'>
+                    ← Back to Dashboard
+                </button>
+            }
+        </div>
+    }
+    else if (State.CurrentScreen == "grade-select")
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button class="btn btn-link text-muted" @onclick='() => State.CurrentScreen = "welcome"'>← Back</button>
+            <div class="text-sm text-muted">Step 1 of 4</div>
+        </div>
+
+        <h2 class="text-center mb-2">Which grade are you in? 📚</h2>
+        <p class="text-center text-muted mb-5">Select your current grade</p>
+
+        <div class="row g-3 mb-5">
+            @foreach (var grade in State.Classes)
+            {
+                <div class="col-6">
+                    <div class="pill w-100 flex-column py-4 @(grade == State.ClassLevel ? "active" : "")" 
+                         @onclick="() => SelectGrade(grade)">
+                        <span class="display-6 mb-1">@grade</span>
+                        <span class="text-sm opacity-75">Grade @grade</span>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <button class="btn-primary w-100" 
+                disabled="@(State.ClassLevel == 0)"
+                @onclick='() => State.CurrentScreen = "board-select"'>
+            Continue ──────►
+        </button>
+    }
+    else if (State.CurrentScreen == "board-select")
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button class="btn btn-link text-muted" @onclick='() => State.CurrentScreen = "grade-select"'>← Back</button>
+            <div class="text-sm text-muted">Step 2 of 4</div>
+        </div>
+
+        <h2 class="text-center mb-2">Which board are you in? 🎯</h2>
+        <p class="text-center text-muted mb-5">Select your educational board</p>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var board in State.AvailableBoards)
+            {
+                <div class="pill w-100 justify-content-start gap-3 p-4 @(board.Id == State.Board ? "active" : "")" 
+                     @onclick="() => SelectBoard(board.Id)">
+                    <span class="h2 mb-0">📘</span>
+                    <div class="text-start">
+                        <div class="fw-bold">@board.Id</div>
+                        <div class="small opacity-75">@board.Name</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <button class="btn-primary w-100" 
+                disabled="@(string.IsNullOrEmpty(State.Board))"
+                @onclick='NavigateAfterBoard'>
+            Continue ──────►
+        </button>
+    }
+    else if (State.CurrentScreen == "stream-select")
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button class="btn btn-link text-muted" @onclick='() => State.CurrentScreen = "board-select"'>← Back</button>
+            <div class="text-sm text-muted">Step 3 of 5</div>
+        </div>
+
+        <h2 class="text-center mb-2">Choose your stream 🎯</h2>
+        <p class="text-center text-muted mb-5">Select your academic stream</p>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var stream in new[] { "Science", "Commerce", "Arts" })
+            {
+                <div class="pill w-100 justify-content-start gap-3 p-4 @(stream == State.Stream ? "active" : "")" 
+                     @onclick="() => SelectStream(stream)">
+                    <span class="h2 mb-0">@GetStreamIcon(stream)</span>
+                    <div class="text-start">
+                        <div class="fw-bold">@stream</div>
+                        <div class="small opacity-75">@GetStreamDescription(stream)</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <button class="btn-primary w-100" 
+                disabled="@(string.IsNullOrEmpty(State.Stream))"
+                @onclick='() => State.CurrentScreen = "subject-select"'>
+            Continue ──────►
+        </button>
+    }
+    else if (State.CurrentScreen == "subject-select")
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button class="btn btn-link text-muted" @onclick='NavigateBackFromSubjects'>← Back</button>
+            <div class="text-sm text-muted">Step @(State.ClassLevel >= 11 ? "4" : "3") of @(State.ClassLevel >= 11 ? "5" : "4")</div>
+        </div>
+
+        <h2 class="text-center mb-2">Choose your subjects 📖</h2>
+        <p class="text-center text-muted mb-5">Select the subjects you want to study</p>
+
+        <div class="row g-3 mb-5">
+            @if (State.BoardSubjects == null || !State.BoardSubjects.Any())
+            {
+                <div class="col-12 text-center py-5">
+                    <div class="spinner-border text-primary mb-3"></div>
+                    <p class="text-muted">Loading subjects for @State.Board...</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var subject in State.BoardSubjects)
+                {
+                    <div class="col-6">
+                        <div class="pill w-100 flex-column py-4 @(State.SelectedSubjects.Contains(subject) ? "active" : "")" 
+                             @onclick="() => ToggleSubject(subject)">
+                            <span class="h2 mb-2">@GetSubjectIcon(subject)</span>
+                            <span class="fw-bold">@subject</span>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <button class="btn-primary w-100" 
+                disabled="@(!State.SelectedSubjects.Any())"
+                @onclick='FinishOnboarding'>
+            Finish & Start Learning ──────►
+        </button>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary mb-3"></div>
+            <p class="text-muted">Loading... (Screen: '@State.CurrentScreen')</p>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? Step { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (string.IsNullOrEmpty(State.CurrentScreen))
+        {
+            State.CurrentScreen = "welcome";
+        }
+
+        if (Step == "subjects")
+        {
+            State.CurrentScreen = "subject-select";
+        }
+    }
+
+    private async Task SelectGrade(int level) => await State.UpdateClassAsync(level);
+    
+    private async Task SelectBoard(string board) => await State.UpdateBoardAsync(board);
+    
+    private void NavigateAfterBoard()
+    {
+        // For grades 11-12, show stream selection. Otherwise go to subjects.
+        State.CurrentScreen = State.ClassLevel >= 11 ? "stream-select" : "subject-select";
+    }
+    
+    private void NavigateBackFromSubjects()
+    {
+        State.CurrentScreen = State.ClassLevel >= 11 ? "stream-select" : "board-select";
+    }
+    
+    private async Task SelectStream(string stream) => await State.UpdateStreamAsync(stream);
+
+    private async Task ToggleSubject(string subject)
+    {
+        if (State.SelectedSubjects.Contains(subject))
+            State.SelectedSubjects.Remove(subject);
+        else
+            State.SelectedSubjects.Add(subject);
+            
+        // Reset focus subject if removed
+        if (State.Subject == subject && !State.SelectedSubjects.Contains(subject))
+            State.Subject = "";
+
+        await State.SaveProfileAsync();
+    }
+
+    private IEnumerable<string> GetMockTopics(string subject)
+    {
+        return subject switch
+        {
+            "Mathematics" => new[] { "Algebra", "Geometry", "Trigonometry", "Calculus" },
+            "Science" => new[] { "Physics", "Chemistry", "Biology", "Environmental Science" },
+            "English" => new[] { "Grammar", "Literature", "Writing Skills", "Comprehension" },
+            _ => new[] { "General Intro", "Key Concepts", "Practice Session" }
+        };
+    }
+
+    private string GetSubjectIcon(string subject)
+    {
+        return subject switch
+        {
+            "Mathematics" => "📐",
+            "Science" => "🧪",
+            "English" => "📚",
+            "Social Science" => "🗺️",
+            "Hindi" or "Marathi" or "Sanskrit" => "📖",
+            "Physics" => "⚛️",
+            "Chemistry" => "🧪",
+            "Biology" => "🧬",
+            "History & Civics" => "📜",
+            "Economics" => "💰",
+            "Computer Science" => "💻",
+            "Accountancy" => "📊",
+            "Business Studies" => "💼",
+            _ => "📘"
+        };
+    }
+    
+    private string GetStreamIcon(string stream)
+    {
+        return stream switch
+        {
+            "Science" => "🔬",
+            "Commerce" => "💼",
+            "Arts" => "🎨",
+            _ => "📚"
+        };
+    }
+    
+    private string GetStreamDescription(string stream)
+    {
+        return stream switch
+        {
+            "Science" => "Physics, Chemistry, Biology, Mathematics",
+            "Commerce" => "Accountancy, Business Studies, Economics",
+            "Arts" => "History, Geography, Political Science, Economics",
+            _ => ""
+        };
+    }
+
+    private async Task SignIntoDashboard()
+    {
+        await State.InitializeAsync(State.DeviceId);
+        Nav.NavigateTo("/");
+    }
+
+    private async Task FinishOnboarding()
+    {
+        await State.SaveProfileAsync();
+        State.CurrentScreen = "dashboard";
+        Nav.NavigateTo("/");
+    }
+}

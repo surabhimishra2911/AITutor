@@ -1,0 +1,28 @@
+@page "/settings"
+
+<PageTitle>Settings</PageTitle>
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    <button class="btn btn-link text-muted p-0 h3 mb-0 text-decoration-none" onclick="history.back()">←</button>
+    <h1 class="mb-0">Settings</h1>
+</div>
+<p class="text-muted text-start">Preferences are local only for now.</p>
+
+<div class="panel">
+    <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="notifyToggle" checked>
+        <label class="form-check-label" for="notifyToggle">Daily study reminders</label>
+    </div>
+    <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="offlineToggle">
+        <label class="form-check-label" for="offlineToggle">Offline-first mode</label>
+    </div>
+    <div class="mt-3">
+        <label class="form-label">Theme</label>
+        <select class="form-select">
+            <option selected>Midnight (default)</option>
+            <option>High contrast</option>
+            <option>Classic light</option>
+        </select>
+    </div>
+</div>

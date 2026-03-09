@@ -1,0 +1,403 @@
+﻿@page "/"
+@inject AppState State
+@inject NavigationManager Nav
+
+<div class="page-container">
+    @if (!State.IsOnboarded)
+    {
+        <div class="landing-container fade-in">
+            <div class="hero-section">
+                <div class="blob-bg"></div>
+                <div class="hero-asset-container">
+                    <div class="mascot-wrapper pulse-glow">
+                        <img src="images/ai_tutor_mascot_pro.png" class="hero-img-pro" alt="AI Tutor" />
+                    </div>
+                    <div class="orbit-container">
+                        <div class="orbit orbit-1"></div>
+                        <div class="orbit orbit-2"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="content-section">
+                <h1 class="main-title">Professionalized <br /><span class="highlight-glow">AI Learning</span></h1>
+                <p class="subtitle">Master your syllabus with high-fidelity <strong>Logic Engines</strong>, <strong>Mock Exams</strong>, and <strong>Instant Doubts</strong>.</p>
+                <div class="feature-pills-tech">
+                    <div class="pill-tech">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                        Instant Logic
+                    </div>
+                    <div class="pill-tech">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5l10-5l-10-5z"/><path d="M2 17l10 5l10-5"/><path d="M2 12l10 5l10-5"/></svg>
+                        Board Verified
+                    </div>
+                </div>
+            </div>
+            <div class="action-section">
+                <button class="btn-modern-pro" @onclick='() => Nav.NavigateTo("/login")'>
+                    <span>Initialize Learning</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </button>
+                <p class="x-small text-muted text-center mt-3 opacity-75">Secured by Enterprise-Grade AI Encryption</p>
+            </div>
+        </div>
+        <style>
+            .landing-container { height: 100vh; display: flex; flex-direction: column; background: #FFFFFF; position: relative; overflow: hidden; margin: -1rem; }
+            .hero-section { flex: 1.2; display: flex; align-items: center; justify-content: center; position: relative; padding-top: 2rem; }
+            .blob-bg { position: absolute; width: 140%; height: 90%; background: radial-gradient(circle, rgba(67, 56, 202, 0.08) 0%, transparent 70%); top: 5%; }
+            
+            .hero-asset-container { position: relative; z-index: 2; width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; }
+            .hero-img-pro { width: 100%; height: 100%; object-fit: cover; filter: drop-shadow(0 20px 40px rgba(67, 56, 202, 0.2)); }
+            
+            .orbit-container { position: absolute; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; }
+            .orbit { position: absolute; border: 1px solid rgba(67, 56, 202, 0.1); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+            .orbit-1 { width: 140%; height: 140%; animation: rotate 20s linear infinite; }
+            .orbit-2 { width: 180%; height: 180%; animation: rotate 30s linear reverse infinite; border-style: dashed; }
+            
+            @@keyframes rotate { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+            
+            .content-section { text-align: center; padding: 0 2rem; z-index: 3; }
+            .main-title { font-size: 2.25rem; font-weight: 900; color: #0F172A; margin-bottom: 0.75rem; letter-spacing: -1px; line-height: 1.1; }
+            .highlight-glow { background: var(--primary-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 1px rgba(67, 56, 202, 0.1)); }
+            .subtitle { font-size: 0.9rem; color: #64748B; margin-bottom: 1.5rem; line-height: 1.6; }
+            
+            .feature-pills-tech { display: flex; justify-content: center; gap: 10px; margin-bottom: 1.5rem; }
+            .pill-tech { background: #F1F5F9; color: #334155; font-size: 0.75rem; font-weight: 700; padding: 6px 14px; border-radius: 30px; display: flex; align-items: center; gap: 6px; border: 1px solid #E2E8F0; }
+            .pill-tech svg { color: var(--primary); }
+            
+            .action-section { padding: 1.5rem 2rem 3rem; width: 100%; z-index: 3; }
+            .btn-modern-pro { 
+                width: 100%; background: var(--primary-gradient); color: white; border: none; padding: 18px; border-radius: 20px; 
+                font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 12px; 
+                box-shadow: 0 15px 35px -5px rgba(67, 56, 202, 0.5); font-size: 1.1rem; 
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .btn-modern-pro:hover { transform: translateY(-3px); box-shadow: 0 20px 40px -5px rgba(67, 56, 202, 0.6); }
+            .btn-modern-pro:active { transform: scale(0.97); }
+        </style>
+    }
+    else
+    {
+        <div class="tab-content @(State.SelectedTab == "home" ? "active" : "")">
+            @if (State.SelectedTab == "home")
+            {
+                <!-- Header -->
+                <!-- Redesigned Header -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div class="header-greeting">
+                        <h1 class="h4 fw-bold mb-1">Good @(GetGreetingTime()), <span class="gradient-text">@(string.IsNullOrEmpty(State.Email) ? "Student" : State.Email.Split('@')[0])!</span>
+                            <svg class="ms-1" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align: middle;">
+                                <path d="M12 3L14.5 9L21 12L14.5 15L12 21L9.5 15L3 12L9.5 9L12 3Z" fill="var(--primary)" opacity="0.8"/>
+                            </svg>
+                        </h1>
+                        <p class="text-muted x-small mb-0">Ready to master @State.Subject today?</p>
+                    </div>
+                    <div class="progress-ring-mini" @onclick='() => Nav.NavigateTo("/progress")'>
+                        <span class="x-small fw-bold">@State.DailyGoalProgress%</span>
+                    </div>
+                </div>
+
+                <!-- NEW: Continue Learning Hero -->
+                @if (!string.IsNullOrEmpty(State.Chapter))
+                {
+                    <div class="hero-card mesh-bg mb-4 animate-slide-up">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div class="hero-label">CONTINUE LEARNING</div>
+                            <div class="hero-badge shadow-sm">Current Goal</div>
+                        </div>
+                        <h2 class="h3 fw-bold text-white mb-2">@State.Subject: @State.Chapter</h2>
+                        <p class="text-white opacity-75 small mb-4">Module: @(string.IsNullOrEmpty(State.LastModule) ? "Chapter Overview" : State.LastModule)</p>
+                        
+                        <div class="d-flex align-items-center gap-3">
+                            <button class="btn btn-white rounded-pill px-4 py-2 fw-bold text-primary shadow-sm hover-scale"
+                                    @onclick='() => Nav.NavigateTo("/syllabus")'>
+                                Resume Lesson
+                            </button>
+                            <div class="flex-grow-1">
+                                <div class="progress bg-white bg-opacity-20" style="height: 6px; border-radius: 10px;">
+                                    <div class="progress-bar bg-white" style="width: 45%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- NEW: Quick Doubt Buddy -->
+                <div class="glass-panel p-4 mb-4 animate-slide-up" style="animation-delay: 0.1s; border: 1px solid rgba(67, 56, 202, 0.2); border-left: 5px solid var(--primary);">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <div class="buddy-icon-pro">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2">
+                                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                            </svg>
+                        </div>
+                        <h4 class="h6 fw-bold mb-0 text-dark">AI Learning Intelligence</h4>
+                    </div>
+                    <div class="input-group-modern">
+                        <input type="text" class="form-control bg-light border-0 rounded-pill px-4 py-3 x-small fw-medium" 
+                               placeholder="Ask anything about @State.Chapter..."
+                               @bind="QuickDoubtText" />
+                        <button class="btn btn-primary rounded-circle shadow-lg hover-scale" @onclick="GoToQuickDoubt">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Subjects Grid -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h5 fw-bold mb-0 section-title">My Subjects</h3>
+                    <button class="btn btn-link p-0 x-small fw-bold" @onclick='() => Nav.NavigateTo("/onboarding?step=subjects")'>Edit →</button>
+                </div>
+
+                <div class="row g-3 pb-5">
+                    @foreach (var subject in State.SelectedSubjects)
+                    {
+                        <div class="col-6">
+                            <div class="glass-panel h-100 p-3 d-flex flex-column justify-content-between cursor-pointer active-scale" @onclick='() => GoToSyllabus(subject)'>
+                                <div class="mb-2">
+                                    <div class="mb-2 h2">@(GetSubjectIcon(subject))</div>
+                                    <div class="fw-bold text-truncate small">@subject</div>
+                                </div>
+                                <div class="mt-2">
+                                    <div class="d-flex justify-content-between xx-small text-muted mb-1">
+                                        <span>Progress</span>
+                                        <span>@(GetSubjectProgress(subject))%</span>
+                                    </div>
+                                    <div class="progress-container" style="height: 4px; background: rgba(0,0,0,0.05);">
+                                        <div class="progress-bar" style="width: @(GetSubjectProgress(subject))%; background: var(--primary-gradient);"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="tab-content @(State.SelectedTab == "quiz" ? "active" : "")">
+             @if (State.SelectedTab == "quiz") { <QuizTab /> }
+        </div>
+        <div class="tab-content @(State.SelectedTab == "exercise" ? "active" : "")">
+             @if (State.SelectedTab == "exercise") { <ExerciseTab /> }
+        </div>
+        <div class="tab-content @(State.SelectedTab == "settings" ? "active" : "")">
+             @if (State.SelectedTab == "settings") { <SettingsTab /> }
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="glass-nav d-flex justify-content-around py-3 fixed-bottom border-top" style="backdrop-filter: blur(20px); background: rgba(255,255,255,0.9);">
+            <div class="nav-item @(State.SelectedTab == "home" ? "active-nav" : "")" @onclick='() => ChangeTab("home")'>
+                <div class="nav-icon mb-1">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                </div>
+                <div class="nav-label">Home</div>
+            </div>
+            <div class="nav-item @(State.SelectedTab == "quiz" ? "active-nav" : "")" @onclick='() => ChangeTab("quiz")'>
+                <div class="nav-icon mb-1">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </div>
+                <div class="nav-label">Quiz</div>
+            </div>
+             <div class="nav-item @(State.SelectedTab == "exercise" ? "active-nav" : "")" @onclick='() => ChangeTab("exercise")'>
+                <div class="nav-icon mb-1">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+                <div class="nav-label">Exercise</div>
+            </div>
+            <div class="nav-item @(State.SelectedTab == "settings" ? "active-nav" : "")" @onclick='() => ChangeTab("settings")'>
+                <div class="nav-icon mb-1">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </div>
+                <div class="nav-label">Settings</div>
+            </div>
+        </div>
+
+        <!-- NEW: FTUE Tutorial Overlay -->
+        @if (!State.HasSeenHomeTutorial)
+        {
+            <div class="tutorial-overlay animate-fade-in">
+                <div class="tutorial-card shadow-lg animate-slide-up" style="max-width: 400px; border-radius: 32px;">
+                    <div class="text-center mb-4">
+                        <div class="mascot-wrapper mx-auto mb-3" style="width: 100px; height: 100px; border-width: 2px;">
+                            <img src="images/ai_tutor_mascot_pro.png" alt="AI Mascot" class="img-fluid" />
+                        </div>
+                    </div>
+                    @if (_tutorialStep == 1)
+                    {
+                        <div class="step-content">
+                            <h3 class="fw-bold mb-3 text-center">Your Learning, Elevated 🚀</h3>
+                            <p class="text-muted text-center mb-4 small">Welcome to AITutor. Your AI-driven personalized curriculum is ready. Let's explore your new mission control.</p>
+                            <button class="btn btn-primary w-100 rounded-pill py-3 fw-bold shadow-lg" @onclick="() => _tutorialStep++">Start Tour</button>
+                            <button class="btn btn-link w-100 x-small text-muted mt-2" @onclick="SkipTutorial">Skip tour</button>
+                        </div>
+                    }
+                    else if (_tutorialStep == 2)
+                    {
+                        <div class="step-content">
+                            <div class="step-indicator mb-2 text-primary fw-bold small">Step 1 of 3</div>
+                            <h5 class="fw-bold mb-2">Resume Anywhere ⚡</h5>
+                            <p class="text-muted small mb-4">Your "Continue Learning" card tracks your exact position in the syllabus. One tap to resume your momentum.</p>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-outline-secondary rounded-pill flex-grow-1 border-0" @onclick="() => _tutorialStep--">Back</button>
+                                <button class="btn btn-primary rounded-pill flex-grow-1 shadow-md" @onclick="() => _tutorialStep++">Next</button>
+                            </div>
+                        </div>
+                    }
+                    else if (_tutorialStep == 3)
+                    {
+                        <div class="step-content">
+                            <div class="step-indicator mb-2 text-primary fw-bold small">Step 2 of 3</div>
+                            <h5 class="fw-bold mb-2">Real-time Assistance 📡</h5>
+                            <p class="text-muted small mb-4">The Doubt Buddy uses advanced LLMs to solve tricky concepts instantly. Type anything, anytime.</p>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-outline-secondary rounded-pill flex-grow-1 border-0" @onclick="() => _tutorialStep--">Back</button>
+                                <button class="btn btn-primary rounded-pill flex-grow-1 shadow-md" @onclick="() => _tutorialStep++">Next</button>
+                            </div>
+                        </div>
+                    }
+                    else if (_tutorialStep == 4)
+                    {
+                        <div class="step-content">
+                            <div class="step-indicator mb-2 text-primary fw-bold small">Step 3 of 3</div>
+                            <h5 class="fw-bold mb-2">Global Progress 🎯</h5>
+                            <p class="text-muted small mb-4">Track mastery levels across all subjects. Your goal is 100% conceptual clarity.</p>
+                            <button class="btn btn-primary w-100 rounded-pill py-3 fw-bold shadow-lg" @onclick="SkipTutorial">Begin Learning</button>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (State.IsLoggedIn && !State.IsOnboarded)
+        {
+            Nav.NavigateTo("/onboarding");
+            return;
+        }
+
+        if (!State.IsOnboarded && State.CurrentScreen != "welcome" && State.CurrentScreen != "dashboard")
+        {
+            Nav.NavigateTo("/onboarding");
+        }
+    }
+
+    private string QuickDoubtText = "";
+
+    private void ChangeTab(string tab)
+    {
+        State.SelectedTab = tab;
+        State.NotifyStateChanged();
+    }
+
+    private async Task GoToSyllabus(string subject)
+    {
+        await State.UpdateSubjectAsync(subject);
+        Nav.NavigateTo("/syllabus");
+    }
+
+    private void GoToQuickDoubt()
+    {
+        if (string.IsNullOrWhiteSpace(QuickDoubtText)) return;
+        State.PendingPrompt = QuickDoubtText;
+        QuickDoubtText = "";
+        Nav.NavigateTo("/tutor");
+    }
+
+    private int GetSubjectProgress(string subject) 
+    {
+        if (State.ChaptersVisited == null || !State.ChaptersVisited.Any()) return 0;
+        var visited = State.ChaptersVisited.Count(c => c.StartsWith(subject));
+        return (visited * 100) / 10;
+    }
+
+    private string GetGreetingTime()
+    {
+        var hour = DateTime.Now.Hour;
+        if (hour < 12) return "Morning";
+        if (hour < 18) return "Afternoon";
+        return "Evening";
+    }
+
+    private int _tutorialStep = 1;
+    private void SkipTutorial()
+    {
+        State.HasSeenHomeTutorial = true;
+        State.NotifyStateChanged();
+    }
+
+    private MarkupString GetSubjectIcon(string subject)
+    {
+        string path = subject switch
+        {
+            "Mathematics" => "M12 2L2 7L12 12L22 7L12 2Z M2 17L12 22L22 17 M2 12L12 17L22 12",
+            "Science" => "M12 2L2 7L12 12L22 7L12 2Z M2 17L12 22L22 17 M2 12L12 17L22 12", // Placeholder stack
+            "Physics" => "M12 2L2 7L12 12L22 7L12 2Z", 
+            "Chemistry" => "M12 2L2 7L12 12L22 7L12 2Z",
+            "Biology" => "M12 2L2 7L12 12L22 7L12 2Z",
+            _ => "M12 2L2 7L12 12L22 7L12 2Z"
+        };
+
+        return (MarkupString)$@"<svg width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='var(--primary)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>
+            <path d='{path}'/>
+        </svg>";
+    }
+}
+
+<style>
+    .header-greeting h1 { letter-spacing: -0.5px; }
+    .progress-ring-mini { 
+        width: 48px; height: 48px; border-radius: 50%; 
+        border: 4px solid #F3F4F6; display: flex; align-items: center; justify-content: center;
+        background: radial-gradient(circle, #fff, #f9f9f9);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    
+    .hero-card {
+        background: var(--primary-gradient);
+        border-radius: 28px;
+        padding: 28px;
+        color: white !important;
+        position: relative;
+        overflow: hidden;
+        box-shadow: var(--premium-shadow);
+    }
+    .hero-card::after {
+        content: ''; position: absolute; top: -50%; right: -20%; width: 300px; height: 300px;
+        background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 70%);
+        pointer-events: none;
+    }
+    .hero-label { font-size: 0.65rem; font-weight: 800; opacity: 0.8; letter-spacing: 1px; }
+    .hero-badge { background: rgba(255,255,255,0.2); backdrop-filter: blur(4px); font-size: 0.6rem; padding: 4px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.3); }
+
+    .btn-white { background: white; color: var(--primary); }
+    .btn-white:hover { background: #f8f9fa; }
+
+    .buddy-icon-pro { 
+        width: 40px; height: 40px; border-radius: 10px; 
+        background: rgba(67, 56, 202, 0.1); 
+        display: flex; align-items: center; justify-content: center;
+    }
+
+    .mascot-wrapper {
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        overflow: hidden;
+        background: white;
+        border: 4px solid rgba(67, 56, 202, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 15px 35px rgba(67, 56, 202, 0.2);
+    }
+    .mascot-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .xx-small { font-size: 0.65rem; }
+    .active-scale:active { transform: scale(0.96); transition: transform 0.1s; }
+</style>

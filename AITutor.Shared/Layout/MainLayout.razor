@@ -1,0 +1,94 @@
+﻿@implements IDisposable
+@inherits LayoutComponentBase
+@inject AppState State
+@inject IDeviceService Device
+@inject NavigationManager Nav
+
+
+<div class="page @State.ThemeClass">
+    <main>
+        <article class="content">
+            @if (_isInitialized)
+            {
+                @Body
+            }
+            else
+            {
+                <div class="page-container d-flex flex-column justify-content-center align-items-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-4 text-muted animate-float">Synchronizing with tutor...</p>
+                </div>
+            }
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private bool _isInitialized = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var deviceId = Device.GetDeviceId();
+            await State.InitializeAsync(deviceId);
+
+            State.OnChange += StateHasChanged;
+            State.OnChange += CheckAuth;
+            
+            // Re-check auth on every navigation or init
+            CheckAuth();
+            Nav.LocationChanged += (s, e) => CheckAuth();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[MainLayout] CRITICAL CRASH: {ex.Message}\n{ex.StackTrace}");
+        }
+        finally
+        {
+            _isInitialized = true;
+        }
+    }
+
+    private void CheckAuth()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
+        
+        // If not logged in and trying to access protected pages, force login
+        if (!State.IsLoggedIn && path != "login" && path != "" && path != "onboarding")
+        {
+            Console.WriteLine($"[MainLayout] Unauthenticated access to /{path}. Redirecting to /login.");
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        // Special case: If we're in onboarding and get logged out (e.g. 401), go to login
+        if (!State.IsLoggedIn && path == "onboarding" && State.CurrentScreen == "welcome")
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+        
+        // If they are logged in but not onboarded, and trying to go to dashboard (root), 
+        // they should stay in onboarding.
+        if (State.IsLoggedIn && !State.IsOnboarded && path == "")
+        {
+            Nav.NavigateTo("/onboarding");
+        }
+    }
+
+    public void Dispose()
+    {
+        State.OnChange -= StateHasChanged;
+        State.OnChange -= CheckAuth;
+        Nav.LocationChanged -= (s, e) => CheckAuth();
+    }
+}

@@ -1,0 +1,270 @@
+@using AITutor.Shared.Models
+@using System.Text.Json
+@inject AppState State
+@inject NavigationManager Nav
+@inject ApiService Api
+
+<div class="fade-in">
+    @if (CurrentView == QuizView.Dashboard)
+    {
+        <!-- Subject Selector -->
+        <div class="mb-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                <span>📚</span>
+                <span>My Subjects</span>
+            </h5>
+            <div class="d-flex gap-2 overflow-auto pb-2 no-scrollbar" style="white-space: nowrap;">
+                @foreach (var subject in State.SelectedSubjects)
+                {
+                    <div class="pill btn-sm @(State.Subject == subject ? "active" : "")" 
+                            style="cursor: pointer; display: flex; align-items: center; gap: 8px;"
+                            @onclick="() => UpdateActiveSubject(subject)">
+                        <span>@GetSubjectIcon(subject)</span>
+                        <span>@subject</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="mb-5">
+            <h5 class="fw-bold mb-4 d-flex align-items-center gap-2">
+                <span>📌</span>
+                <span>Suggested for @(string.IsNullOrEmpty(State.Subject) ? "you" : State.Subject)</span>
+            </h5>
+            
+            <div class="d-flex flex-column gap-3">
+                @if (State.Syllabus != null)
+                {
+                    var chapters = State.Syllabus.Units.SelectMany(u => u.Chapters).Take(3).ToList();
+                    foreach (var chapter in chapters)
+                    {
+                        var isWeak = !State.ChaptersVisited.Contains(chapter.Name);
+                        <div class="panel border-0 shadow-sm bg-white" style="border-left: 4px solid @(isWeak ? "#F59E0B" : "#6366F1") !important;">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="fw-bold mb-0">@chapter.Name</h6>
+                                <span class="badge @(isWeak ? "bg-warning" : "bg-info") text-dark small">@(isWeak ? "High Priority" : "Reinforcement")</span>
+                            </div>
+                            <p class="small text-muted mb-3">🎯 @(isWeak ? $"Suggested because this is a core part of @State.Subject and you haven't started yet." : "Recommended reinforcement to master foundational concepts.") </p>
+                            <button class="btn btn-sm btn-primary rounded-pill px-3" @onclick='() => StartTopic(chapter.Name)'>
+                                ✍️ Start Quiz
+                            </button>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted small">Select a subject to see suggested topics.</p>
+                }
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                <span>🧪</span>
+                <span>Custom Quiz</span>
+            </h5>
+            <div class="panel bg-dark text-white p-4 text-center" style="border-radius: 20px;">
+                <div class="h1 mb-2">🚀</div>
+                <h6 class="fw-bold mb-2">Unified Quiz Hub</h6>
+                <p class="x-small opacity-75 mb-3">Combine subjects and topics into one master quiz.</p>
+                <button class="btn btn-light btn-sm rounded-pill px-4 fw-bold shadow-sm" 
+                        @onclick="() => CurrentView = QuizView.Setup">
+                    Start Custom Quiz
+                </button>
+            </div>
+        </div>
+    }
+    else if (CurrentView == QuizView.Setup)
+    {
+        <QuizSetup OnBack="() => CurrentView = QuizView.Dashboard" 
+                       InitialConfig="CurrentConfig"
+                       OnStart="StartQuiz" />
+    }
+    else if (CurrentView == QuizView.Quiz)
+    {
+        <QuizSession Config="CurrentConfig" 
+                     Questions="CurrentQuestions"
+                     LoadFailed="QuizLoadFailed"
+                     IsGeneratingMore="IsGeneratingMore"
+                     OnBack="() => CurrentView = QuizView.Dashboard"
+                     OnGenerateMore="GenerateMoreQuestions"
+                     OnComplete="FinishQuiz" />
+    }
+    else if (CurrentView == QuizView.Results)
+    {
+        <div class="text-center p-5 fade-in">
+            <div class="mb-4" style="font-size: 4rem;">
+                @(LastResult != null && LastResult.CorrectAnswers == LastResult.TotalQuestions ? "🏆" : "🎉")
+            </div>
+            
+            <h2 class="fw-bold mb-2">Quiz Complete!</h2>
+            @if (LastResult != null) 
+            {
+                <h4 class="text-primary fw-bold mb-4">Score: @LastResult.CorrectAnswers / @LastResult.TotalQuestions</h4>
+                
+                @if (LastResult.CorrectAnswers < LastResult.TotalQuestions) {
+                     <p class="text-muted mb-4">You missed @(LastResult.TotalQuestions - LastResult.CorrectAnswers) questions. Review them to improve!</p>
+                } else {
+                     <p class="text-muted mb-4">Perfect score! Amazing job.</p>
+                }
+            }
+            
+            <div class="d-grid gap-3 col-md-6 mx-auto">
+                <button class="btn btn-primary rounded-pill py-3 fw-bold shadow" 
+                        @onclick="() => CurrentView = QuizView.Dashboard">
+                    Back to Quiz Hub
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private enum QuizView { Dashboard, Setup, Quiz, Results }
+    private QuizView CurrentView { get; set; } = QuizView.Dashboard;
+    
+    private QuizConfig? CurrentConfig { get; set; }
+    private List<QuizQuestion>? CurrentQuestions { get; set; }
+    private bool QuizLoadFailed { get; set; }
+    private bool IsGeneratingMore { get; set; }
+
+    private async Task UpdateActiveSubject(string subject)
+    {
+        await State.UpdateSubjectAsync(subject);
+        StateHasChanged();
+    }
+
+    private void StartTopic(string topic)
+    {
+        // New flow: Open Quiz Setup pre-filled with this topic
+        CurrentConfig = new QuizConfig 
+        { 
+            Difficulty = "Medium", 
+            SelectedTopics = new List<string> { topic } 
+        };
+        CurrentView = QuizView.Setup;
+    }
+
+    private async Task StartQuiz(QuizConfig config)
+    {
+        CurrentConfig = config;
+        CurrentView = QuizView.Quiz;
+        CurrentQuestions = null; // Triggers loading state
+        QuizLoadFailed = false;
+
+        // Construct Prompt & Detect Subjects
+        var topics = string.Join(", ", config.SelectedTopics);
+        var prompt = $"Create a {config.Difficulty} practice quiz for: {topics}.";
+
+        var distinctSubjects = config.SelectedTopics
+            .Where(t => t.Contains(":"))
+            .Select(t => t.Split(':')[0].Trim())
+            .Distinct()
+            .ToList();
+            
+        var activeSubject = distinctSubjects.Count == 1 ? distinctSubjects[0] : 
+                           (distinctSubjects.Count > 1 ? string.Join(", ", distinctSubjects) : State.Subject);
+
+        try 
+        {
+            var request = new ChatRequestDto 
+            {
+                DeviceId = State.DeviceId,
+                Message = prompt,
+                Board = State.Board,
+                ClassLevel = State.ClassLevel,
+                Subject = activeSubject,
+                Chapter = topics
+            };
+
+            // Calling the dedicated pure JSON quiz endpoint
+            var questions = await Api.GenerateQuizAsync(request);
+            
+            if (questions != null && questions.Count > 0)
+            {
+                CurrentQuestions = questions;
+            }
+            else
+            {
+                 // Handle empty or error response
+                 QuizLoadFailed = questions == null;
+                 CurrentQuestions = new List<QuizQuestion>();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching quiz: {ex}");
+            QuizLoadFailed = true;
+            CurrentQuestions = new List<QuizQuestion>();
+        }
+    }
+
+    private async Task GenerateMoreQuestions()
+    {
+        if (CurrentConfig == null || IsGeneratingMore) return;
+        
+        IsGeneratingMore = true;
+        try 
+        {
+            var topics = string.Join(", ", CurrentConfig.SelectedTopics);
+            // Hinting to the AI to provide different questions
+            var historyCount = CurrentQuestions?.Count ?? 0;
+            var prompt = $"Generate 5 more unique {CurrentConfig.Difficulty} practice MCQs for: {topics}. Ensure they are different from regular introductory questions.";
+
+            var request = new ChatRequestDto 
+            {
+                DeviceId = State.DeviceId,
+                Message = prompt,
+                Board = State.Board,
+                ClassLevel = State.ClassLevel,
+                Subject = State.Subject,
+                Chapter = topics
+            };
+
+            var newQuestions = await Api.GenerateQuizAsync(request);
+            if (newQuestions != null && newQuestions.Count > 0)
+            {
+                if (CurrentQuestions == null) CurrentQuestions = new List<QuizQuestion>();
+                CurrentQuestions.AddRange(newQuestions);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error generating more questions: {ex}");
+        }
+        finally
+        {
+            IsGeneratingMore = false;
+        }
+    }
+
+    private QuizResult? LastResult { get; set; }
+
+    private void FinishQuiz(QuizResult result) 
+    {
+        LastResult = result;
+        CurrentView = QuizView.Results;
+    }
+
+    private string GetSubjectIcon(string subject)
+    {
+        return subject switch
+        {
+            "Mathematics" => "📐",
+            "Science" => "🧪",
+            "English" => "📚",
+            "Social Science" => "🗺️",
+            "Physics" => "⚛️",
+            "Chemistry" => "🧪",
+            "Biology" => "🧬",
+            "History & Civics" => "📜",
+            "Economics" => "💰",
+            _ => "📘"
+        };
+    }
+}
+<style>
+    .x-small { font-size: 0.75rem; }
+    .fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>

@@ -1,0 +1,15 @@
+langchain-google-genai
+wikipedia
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+chromadb
+openai
+python-dotenv
+moviepy
+gTTS
+google-cloud-texttospeech
+langchain-openai
+langchain-core
+langgraph

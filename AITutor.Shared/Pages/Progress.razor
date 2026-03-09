@@ -1,0 +1,35 @@
+@page "/progress"
+@inject AppState State
+
+<PageTitle>Progress</PageTitle>
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    <button class="btn btn-link text-muted p-0 h3 mb-0 text-decoration-none" onclick="history.back()">←</button>
+    <h1 class="mb-0">Progress</h1>
+</div>
+<p class="text-muted text-start">Tracking your learning journey across all sessions.</p>
+
+<div class="panel mb-3">
+    <h5>Current focus</h5>
+    <p>@State.Board • Class @State.ClassLevel • @State.Subject • @State.Chapter</p>
+</div>
+
+<div class="panel">
+    <h5>Streaks & mastery</h5>
+    <ul>
+        <li>Questions asked: <strong>@State.QuestionsAsked</strong></li>
+        <li>Last activity: <strong>@State.LastActivityLabel</strong> @if (State.LastActivityAt is not null) { <span>• @State.LastActivityAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt")</span> }</li>
+        <li>Chapters visited: <strong>@State.ChaptersVisited.Count</strong></li>
+    </ul>
+
+    @if (State.ChaptersVisited.Count > 0)
+    {
+        <h6 class="mt-3">Visited</h6>
+        <ul>
+            @foreach (var c in State.ChaptersVisited.Take(10))
+            {
+                <li>@c</li>
+            }
+        </ul>
+    }
+</div>
