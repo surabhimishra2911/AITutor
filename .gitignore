@@ -216,6 +216,8 @@ appsettings.Local.json
 *.sqlite
 *.sqlite3
 *.db-journal
+*.db-shm
+*.db-wal
 
 # ============================================================
 # Logs
